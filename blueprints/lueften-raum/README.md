@@ -11,8 +11,9 @@ eine eigene Automation aus diesem Blueprint an.
 Eine Erinnerung kommt nur, wenn **alle** Punkte stimmen:
 
 - Die relative Luftfeuchtigkeit im Raum liegt über der Schwelle (Standard 60 %).
-- Alle gewählten Fensterkontakte sind geschlossen.
-- Es ist innerhalb des Zeitfensters (Standard 10:00 bis 20:00 Uhr).
+- Alle gewählten Fensterkontakte des Raums sind geschlossen. Ist ein Fenster
+  schon offen oder gekippt, kommt keine Erinnerung.
+- Es ist innerhalb des Zeitfensters (Standard 09:00 bis 20:00 Uhr).
 - Mindestens eine der gewählten Personen ist zuhause.
 - Die Luft draußen enthält mindestens um den Mindestunterschied (Standard
   1 g/m³) weniger Wasser als die Raumluft.
@@ -58,7 +59,7 @@ fehlenden oder nicht verfügbaren Messwerten wird nicht erinnert.
 | Schwelle Luftfeuchtigkeit | nein | 60 % | Relativ, innen |
 | Wartezeit Luftfeuchtigkeit | nein | 5 Minuten | |
 | Wiederholung | nein | alle 2 Stunden | 1 bis 4 Stunden |
-| Beginn / Ende | nein | 10:00 / 20:00 | Zeitfenster |
+| Beginn / Ende | nein | 09:00 / 20:00 | Zeitfenster |
 
 In den Texten der weiteren Benachrichtigung stehen die Variablen `room_name`,
 `humidity_sensor` und `ah_diff` (absolute Luftfeuchtigkeit innen minus außen in
