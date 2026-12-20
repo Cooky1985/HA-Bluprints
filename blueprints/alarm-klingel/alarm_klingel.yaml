@@ -1,0 +1,123 @@
+blueprint:
+  name: Alarm-Klingel (Lampen blinken)
+  description: Lässt beim Klingeln an der Tür die gewählten Lampen mehrmals blinken und stellt danach ihren vorherigen Zustand wieder her.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/alarm-klingel/alarm_klingel.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    doorbell:
+      name: Türklingel
+      description: Ereignis-Entität der Klingel (Domain event), die nur das Klingeln meldet.
+      selector:
+        entity:
+          domain: event
+    lights:
+      name: Lampen
+      description: Lampen, die sofort geschaltet werden.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    lights_delayed:
+      name: Lampen mit Versatz
+      description: 'Optional: schneller reagierende Lampen, die um den Versatz später geschaltet werden, damit alle gleichzeitig blinken.'
+      default: []
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    delay_ms:
+      name: Versatz
+      description: Versatz in Millisekunden. Er bestimmt auch das Blinktempo.
+      default: 640
+      selector:
+        number:
+          min: 200
+          max: 5000
+          step: 10
+          mode: box
+          unit_of_measurement: ms
+    color:
+      name: Farbe
+      description: Farbe beim Blinken.
+      default:
+        - 255
+        - 0
+        - 0
+      selector:
+        color_rgb:
+    blink_count:
+      name: Anzahl
+      description: So oft blinken die Lampen.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 50
+          step: 1
+          mode: box
+mode: single
+variables:
+  lights: !input lights
+  lights_delayed: !input lights_delayed
+  szene: "{{ 'vorher_' ~ this.entity_id.split('.')[1] }}"
+triggers:
+  - trigger: state
+    entity_id: !input doorbell
+    not_from: unavailable
+    not_to:
+      - unavailable
+      - unknown
+actions:
+  - action: scene.create
+    data:
+      scene_id: "{{ szene }}"
+      snapshot_entities: "{{ lights + lights_delayed }}"
+  - repeat:
+      count: !input blink_count
+      sequence:
+        - parallel:
+          - action: light.turn_on
+            target:
+              entity_id: !input lights
+            data:
+              rgb_color: !input color
+              brightness_pct: 100
+              transition: 0
+          - sequence:
+              - delay:
+                  milliseconds: !input delay_ms
+              - if:
+                  - condition: template
+                    value_template: "{{ lights_delayed | length > 0 }}"
+                then:
+                  - action: light.turn_on
+                    target:
+                      entity_id: !input lights_delayed
+                    data:
+                      rgb_color: !input color
+                      brightness_pct: 100
+                      transition: 0
+        - parallel:
+          - action: light.turn_off
+            target:
+              entity_id: !input lights
+            data:
+              transition: 0
+          - sequence:
+              - delay:
+                  milliseconds: !input delay_ms
+              - if:
+                  - condition: template
+                    value_template: "{{ lights_delayed | length > 0 }}"
+                then:
+                  - action: light.turn_off
+                    target:
+                      entity_id: !input lights_delayed
+                    data:
+                      transition: 0
+  - action: scene.turn_on
+    target:
+      entity_id: "scene.{{ szene }}"

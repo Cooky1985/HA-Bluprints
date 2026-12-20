@@ -1,0 +1,80 @@
+blueprint:
+  name: Alexa Echo als Sirene nutzen
+  description: Spielt bei einem Alarm einen Sirenenton in voller Lautstärke auf einem Echo ab und stellt danach den vorherigen Zustand wieder her.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/alexa-echo-sirene/alexa_echo_sirene.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    alarm_panel:
+      name: Alarmanlage
+      description: Alarmanlage, z. B. Alarmo.
+      selector:
+        entity:
+          domain: alarm_control_panel
+    speaker:
+      name: Echo-Gerät
+      description: Echo, das als Sirene dient.
+      selector:
+        entity:
+          domain: media_player
+    sound:
+      name: Ton
+      description: Name des Alexa-Sounds.
+      default: amzn_sfx_scifi_alarm_03
+      selector:
+        text:
+    volume:
+      name: Lautstärke
+      description: Lautstärke beim Alarm (1 = voll).
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.05
+          mode: slider
+    max_duration:
+      name: Maximale Dauer
+      description: Spätestens nach dieser Zeit wird beendet.
+      default:
+        minutes: 10
+      selector:
+        duration:
+mode: restart
+variables:
+  szene: "{{ 'vorher_' ~ this.entity_id.split('.')[1] }}"
+triggers:
+  - trigger: state
+    entity_id: !input alarm_panel
+    to: triggered
+actions:
+  - action: scene.create
+    data:
+      scene_id: "{{ szene }}"
+      snapshot_entities:
+        - !input speaker
+  - action: media_player.volume_set
+    target:
+      entity_id: !input speaker
+    data:
+      volume_level: !input volume
+  - action: media_player.play_media
+    target:
+      entity_id: !input speaker
+    data:
+      media_content_id: !input sound
+      media_content_type: sound
+  - wait_for_trigger:
+      - trigger: state
+        entity_id: !input alarm_panel
+        to: disarmed
+    timeout: !input max_duration
+    continue_on_timeout: true
+  - action: media_player.media_stop
+    target:
+      entity_id: !input speaker
+  - action: scene.turn_on
+    target:
+      entity_id: "scene.{{ szene }}"

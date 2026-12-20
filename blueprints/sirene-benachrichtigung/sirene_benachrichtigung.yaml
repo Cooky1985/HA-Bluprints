@@ -1,0 +1,106 @@
+blueprint:
+  name: 'Sirene: Alarm-Benachrichtigung'
+  description: Führt bei jedem neuen Alarm Benachrichtigungs-Aktionen aus. Für Rauch, Einbruch und Wasser lassen sich eigene, laute Aktionen festlegen, für Sabotage und weitere Kontakte normale.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/sirene-benachrichtigung/sirene_benachrichtigung.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    alarm_panel:
+      name: Alarmanlage
+      description: Alarmanlage, z. B. Alarmo.
+      selector:
+        entity:
+          domain: alarm_control_panel
+    smoke_sensors:
+      name: Rauchmelder
+      description: Rauchmelder (an = Alarm).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    water_sensors:
+      name: Wassermelder
+      description: Wasserlecksensoren (an = Wasser).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    tamper_sensors:
+      name: Sabotagekontakte
+      description: Sabotagekontakte, z. B. der Sirene (an = Sabotage).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    contact_sensors:
+      name: Weitere Kontakte
+      description: Weitere Kontakte, z. B. ein Serverschrank (an = geöffnet).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    contact_title:
+      name: Titel für weitere Kontakte
+      description: Titel der Nachricht für die weiteren Kontakte.
+      default: Kontakt geöffnet
+      selector:
+        text:
+    loud_actions:
+      name: Aktionen bei Rauch, Einbruch und Wasser
+      description: Zum Beispiel eine laute Push-Nachricht. Verfügbar sind die Variablen title und message.
+      default: []
+      selector:
+        action:
+    normal_actions:
+      name: Aktionen bei Sabotage und weiteren Kontakten
+      description: Zum Beispiel eine normale Push-Nachricht. Verfügbar sind die Variablen title und message.
+      default: []
+      selector:
+        action:
+mode: queued
+max: 10
+variables:
+  title: "{{ trigger.id | default('Testlauf', true) }}"
+  message: >-
+    {{ trigger.to_state.name if trigger.to_state is defined else 'Testlauf' }}
+    um {{ now().strftime('%H:%M') }} Uhr
+triggers:
+  - trigger: state
+    entity_id: !input smoke_sensors
+    from: "off"
+    to: "on"
+    id: Rauchalarm
+  - trigger: state
+    entity_id: !input alarm_panel
+    to: triggered
+    id: Einbruchalarm
+  - trigger: state
+    entity_id: !input water_sensors
+    from: "off"
+    to: "on"
+    id: Wasserleck
+  - trigger: state
+    entity_id: !input tamper_sensors
+    from: "off"
+    to: "on"
+    id: Sabotage
+  - trigger: state
+    entity_id: !input contact_sensors
+    from: "off"
+    to: "on"
+    id: !input contact_title
+actions:
+  - if:
+      - condition: trigger
+        id:
+          - Rauchalarm
+          - Einbruchalarm
+          - Wasserleck
+    then: !input loud_actions
+    else: !input normal_actions

@@ -1,0 +1,110 @@
+blueprint:
+  name: 'Wetterstation: Neustart bei Ausfall'
+  description: Schaltet die Steckdose eines Geräts kurz aus und wieder ein, wenn es länger nicht erreichbar ist, und meldet Neustart und Rückkehr.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/wetterstation-ausfall-neustart/wetterstation_ausfall_neustart.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    ping_sensor:
+      name: Ping-Sensor
+      description: Sensor, der die Erreichbarkeit meldet (an = erreichbar).
+      selector:
+        entity:
+          domain: binary_sensor
+    plug:
+      name: Steckdose
+      description: Schalter, der das Gerät mit Strom versorgt.
+      selector:
+        entity:
+          domain: switch
+    device_name:
+      name: Gerätename
+      description: Name des Geräts in den Nachrichten.
+      default: Wetterstation
+      selector:
+        text:
+    offline_minutes:
+      name: Wartezeit
+      description: So lange muss das Gerät ohne Antwort sein.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 120
+          step: 1
+          mode: box
+          unit_of_measurement: min
+    off_seconds:
+      name: Ausschaltdauer
+      description: So lange bleibt die Steckdose aus.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 300
+          step: 1
+          mode: box
+          unit_of_measurement: s
+    push_actions:
+      name: Benachrichtigung (Aktionen)
+      description: Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title, message und ereignis (offline oder online) zur Verfügung.
+      default: []
+      selector:
+        action:
+mode: queued
+max: 3
+max_exceeded: silent
+variables:
+  device_name: !input device_name
+  offline_minutes: !input offline_minutes
+triggers:
+  - trigger: state
+    entity_id: !input ping_sensor
+    to: "off"
+    for:
+      minutes: !input offline_minutes
+    id: offline
+  - trigger: state
+    entity_id: !input ping_sensor
+    from: "off"
+    to: "on"
+    id: online
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: offline
+          - alias: Nicht eingreifen, wenn die Steckdose bewusst aus ist
+            condition: state
+            entity_id: !input plug
+            state: "on"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: !input plug
+          - delay:
+              seconds: !input off_seconds
+          - action: switch.turn_on
+            target:
+              entity_id: !input plug
+          - variables:
+              ereignis: offline
+              title: "{{ device_name }} neu gestartet"
+              message: "{{ device_name }} war {{ offline_minutes | int }} Minuten offline. Die Steckdose wurde aus- und wieder eingeschaltet."
+          - alias: Benachrichtigung
+            sequence: !input push_actions
+      - conditions:
+          - condition: trigger
+            id: online
+          - alias: Nur melden, wenn der Ausfall lang genug war
+            condition: template
+            value_template: "{{ (now() - trigger.from_state.last_changed).total_seconds() > (offline_minutes | int) * 60 }}"
+        sequence:
+          - variables:
+              ereignis: online
+              title: "{{ device_name }} wieder online"
+              message: "{{ device_name }} ist wieder erreichbar."
+          - alias: Benachrichtigung
+            sequence: !input push_actions

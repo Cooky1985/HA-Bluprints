@@ -1,0 +1,85 @@
+blueprint:
+  name: Disco-Modus (zufällige Farben)
+  description: Wechselt zufällige Farben und Helligkeiten auf den gewählten RGB-Lampen, solange der Disco-Schalter an ist. Danach wird der vorherige Zustand der Lampen wiederhergestellt.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/disco-modus/disco_modus.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    disco_switch:
+      name: Disco-Schalter
+      description: input_boolean, der den Disco-Modus startet und beendet.
+      selector:
+        entity:
+          domain: input_boolean
+    lights:
+      name: Lampen
+      description: RGB-Lampen, die mitmachen.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    interval:
+      name: Pause zwischen den Farbwechseln (Sekunden)
+      description: Wartezeit nach jedem Farbwechsel aller Lampen.
+      default: 1
+      selector:
+        number:
+          min: 0.5
+          max: 10
+          step: 0.5
+          mode: box
+          unit_of_measurement: s
+    max_rounds:
+      name: Maximale Farbwechsel
+      description: 'Sicherheitsgrenze: Nach so vielen Wechseln endet der Disco-Modus von selbst.'
+      default: 1800
+      selector:
+        number:
+          min: 1
+          max: 10000
+          step: 1
+          mode: box
+mode: single
+variables:
+  lampen: !input lights
+  max_rounds: !input max_rounds
+  szene: "{{ 'vorher_' ~ this.entity_id.split('.')[1] }}"
+triggers:
+  - trigger: state
+    entity_id: !input disco_switch
+    from: "off"
+    to: "on"
+actions:
+  - action: scene.create
+    data:
+      scene_id: "{{ szene }}"
+      snapshot_entities: "{{ lampen }}"
+  - repeat:
+      while:
+        - condition: state
+          entity_id: !input disco_switch
+          state: "on"
+        - condition: template
+          value_template: "{{ repeat.index <= max_rounds | int }}"
+      sequence:
+        - repeat:
+            for_each: "{{ lampen }}"
+            sequence:
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ repeat.item }}"
+                data:
+                  brightness_pct: "{{ [30, 60, 100] | random }}"
+                  hs_color: "{{ [range(0, 360) | random, 100] }}"
+                  transition: 0
+        - delay:
+            seconds: !input interval
+  - action: scene.turn_on
+    target:
+      entity_id: "scene.{{ szene }}"
+  - action: input_boolean.turn_off
+    target:
+      entity_id: !input disco_switch

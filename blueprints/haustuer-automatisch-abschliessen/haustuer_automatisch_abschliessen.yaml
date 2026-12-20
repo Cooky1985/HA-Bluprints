@@ -1,0 +1,64 @@
+blueprint:
+  name: Haustür automatisch abschließen (Uhrzeit)
+  description: Schließt ein smartes Türschloss zu einer festen Uhrzeit ab, wenn es zu diesem Zeitpunkt noch aufgeschlossen ist.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/haustuer-automatisch-abschliessen/haustuer_automatisch_abschliessen.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    lock_entity:
+      name: Türschloss
+      description: Schloss, das abgeschlossen wird.
+      selector:
+        entity:
+          domain: lock
+    lock_time:
+      name: Uhrzeit
+      description: Zu dieser Uhrzeit wird geprüft und abgeschlossen.
+      default: '21:00:00'
+      selector:
+        time:
+    weekdays:
+      name: Wochentage
+      description: An diesen Wochentagen ist die Automation aktiv.
+      default:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Montag
+              value: mon
+            - label: Dienstag
+              value: tue
+            - label: Mittwoch
+              value: wed
+            - label: Donnerstag
+              value: thu
+            - label: Freitag
+              value: fri
+            - label: Samstag
+              value: sat
+            - label: Sonntag
+              value: sun
+mode: single
+triggers:
+  - trigger: time
+    at: !input lock_time
+conditions:
+  - condition: time
+    weekday: !input weekdays
+  - condition: state
+    entity_id: !input lock_entity
+    state: unlocked
+actions:
+  - action: lock.lock
+    target:
+      entity_id: !input lock_entity

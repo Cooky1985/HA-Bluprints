@@ -1,0 +1,64 @@
+blueprint:
+  name: Nachtlicht mit Abschaltzeit
+  description: Schaltet ein Nachtlicht mit geringer Helligkeit ein und nach der eingestellten Zeit sanft wieder aus.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/nachtlicht/nachtlicht.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    light:
+      name: Licht
+      description: Licht, das als Nachtlicht dient.
+      selector:
+        entity:
+          domain: light
+    brightness:
+      name: Helligkeit
+      description: Helligkeit des Nachtlichts.
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          mode: slider
+          unit_of_measurement: '%'
+    duration:
+      name: Dauer
+      description: Nach dieser Zeit geht das Licht aus.
+      default:
+        minutes: 30
+      selector:
+        duration:
+    transition:
+      name: Ausblendzeit
+      description: So lange dauert das Ausblenden.
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 60
+          step: 1
+          mode: box
+          unit_of_measurement: s
+    start_triggers:
+      name: Auslöser
+      description: 'Optional: Auslöser für den Start. Ohne Auslöser lässt sich die Automation von Hand, per Dashboard oder aus anderen Automationen starten.'
+      default: []
+      selector:
+        trigger:
+mode: single
+triggers: !input start_triggers
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: !input light
+    data:
+      brightness_pct: !input brightness
+  - delay: !input duration
+  - action: light.turn_off
+    target:
+      entity_id: !input light
+    data:
+      transition: !input transition

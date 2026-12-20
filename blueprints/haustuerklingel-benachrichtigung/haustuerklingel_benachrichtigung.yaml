@@ -1,0 +1,81 @@
+blueprint:
+  name: 'Haustürklingel: Benachrichtigung Handy und Alexa'
+  description: Führt beim Klingeln an der Haustür eigene Aktionen aus (z. B. eine Push-Nachricht mit Kamerabild) und sagt es auf den gewählten Echo-Geräten an.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/haustuerklingel-benachrichtigung/haustuerklingel_benachrichtigung.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    doorbell:
+      name: Türklingel
+      description: Ereignis-Entität der Klingel (Domain event), die nur das Klingeln meldet.
+      selector:
+        entity:
+          domain: event
+    camera:
+      name: Kamera
+      description: Kamera an der Tür, steht in den Aktionen als Variable camera zur Verfügung.
+      selector:
+        entity:
+          domain: camera
+    push_actions:
+      name: Benachrichtigung (Aktionen)
+      description: Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title, message und camera zur Verfügung.
+      default: []
+      selector:
+        action:
+    alexa_speakers:
+      name: Alexa-Lautsprecher
+      description: Echo-Geräte für die Ansage (notify.alexa_media). Leer lassen für keine Ansage.
+      default: []
+      selector:
+        entity:
+          domain: media_player
+          multiple: true
+    title:
+      name: Titel
+      description: Titel der Nachricht.
+      default: Es klingelt an der Haustür
+      selector:
+        text:
+    message:
+      name: Nachricht
+      description: Text der Nachricht.
+      default: Jemand steht vor der Haustür.
+      selector:
+        text:
+    announcement:
+      name: Ansage
+      description: Text der Alexa-Ansage.
+      default: Es klingelt an der Haustür.
+      selector:
+        text:
+mode: single
+variables:
+  camera: !input camera
+  title: !input title
+  message: !input message
+  alexa_speakers: !input alexa_speakers
+triggers:
+  - trigger: state
+    entity_id: !input doorbell
+    not_from: unavailable
+    not_to:
+      - unavailable
+      - unknown
+actions:
+  - alias: Benachrichtigung
+    sequence: !input push_actions
+  - alias: Ansage auf Alexa
+    if:
+      - condition: template
+        value_template: "{{ alexa_speakers | length > 0 }}"
+    then:
+      - action: notify.alexa_media
+        continue_on_error: true
+        data:
+          message: !input announcement
+          target: !input alexa_speakers
+          data:
+            type: announce

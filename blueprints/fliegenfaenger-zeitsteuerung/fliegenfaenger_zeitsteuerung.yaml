@@ -1,0 +1,53 @@
+blueprint:
+  name: Fliegenfänger Zeitsteuerung (Sonnenuntergang)
+  description: Schaltet einen Fliegenfänger (oder einen anderen Schalter) bei Sonnenuntergang ein und zu einer festen Uhrzeit wieder aus. Eingeschaltet wird nur, wenn die Sonne nach der frühesten Einschaltzeit untergeht.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/fliegenfaenger-zeitsteuerung/fliegenfaenger_zeitsteuerung.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    switch_target:
+      name: Schalter
+      description: Schalter oder Steckdosen, die geschaltet werden.
+      selector:
+        target:
+          entity:
+            domain: switch
+    earliest_time:
+      name: Früheste Einschaltzeit
+      description: Geht die Sonne vor dieser Uhrzeit unter, wird an dem Tag nicht eingeschaltet.
+      default: '16:00:00'
+      selector:
+        time:
+    off_time:
+      name: Ausschaltzeit
+      description: Uhrzeit zum Ausschalten.
+      default: 00:00:00
+      selector:
+        time:
+mode: single
+triggers:
+  - trigger: sun
+    event: sunset
+    id: an
+  - trigger: time
+    at: !input off_time
+    id: aus
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: an
+          - condition: time
+            after: !input earliest_time
+            before: !input off_time
+        sequence:
+          - action: switch.turn_on
+            target: !input switch_target
+      - conditions:
+          - condition: trigger
+            id: aus
+        sequence:
+          - action: switch.turn_off
+            target: !input switch_target

@@ -1,0 +1,131 @@
+blueprint:
+  name: Badezimmer-Lampe (Präsenz + Helligkeit)
+  description: Schaltet das Licht bei Anwesenheit ein, wenn die Sonne untergegangen ist oder der Raum zu dunkel ist, und schaltet es ohne Anwesenheit wieder aus.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/badezimmer-lampe/badezimmer_lampe.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    presence_sensor:
+      name: Präsenzmelder
+      description: Sensor, der Anwesenheit im Raum meldet.
+      selector:
+        entity:
+          domain: binary_sensor
+    illuminance_sensor:
+      name: Helligkeitssensor
+      description: Sensor für die Helligkeit im Raum.
+      selector:
+        entity:
+          domain: sensor
+          device_class: illuminance
+    light:
+      name: Licht
+      description: Lampe, die geschaltet wird.
+      selector:
+        entity:
+          domain: light
+    lux_below:
+      name: Helligkeitsgrenze
+      description: Unter diesem Wert wird auch tagsüber eingeschaltet.
+      default: 100
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 1
+          mode: box
+          unit_of_measurement: lx
+    brightness:
+      name: Helligkeit
+      description: Helligkeit der Lampe.
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          mode: slider
+          unit_of_measurement: '%'
+    color_temp:
+      name: Farbtemperatur
+      description: Farbtemperatur der Lampe.
+      default: 6465
+      selector:
+        number:
+          min: 2000
+          max: 6500
+          step: 1
+          mode: box
+          unit_of_measurement: K
+    off_delay:
+      name: Ausschaltverzögerung
+      description: So lange muss der Raum leer sein, bevor das Licht ausgeht.
+      default:
+        seconds: 30
+      selector:
+        duration:
+    backup_delay:
+      name: Absicherung
+      description: Ist die Lampe so lange an und niemand da, wird sie ausgeschaltet.
+      default:
+        minutes: 2
+      selector:
+        duration:
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: !input presence_sensor
+    to: "on"
+    for:
+      seconds: 1
+    id: anwesend
+  - trigger: state
+    entity_id: !input presence_sensor
+    to: "off"
+    for: !input off_delay
+    id: leer
+  - trigger: state
+    entity_id: !input light
+    to: "on"
+    for: !input backup_delay
+    id: absicherung
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: anwesend
+          - condition: or
+            conditions:
+              - condition: state
+                entity_id: sun.sun
+                state: below_horizon
+              - condition: numeric_state
+                entity_id: !input illuminance_sensor
+                below: !input lux_below
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input light
+            data:
+              brightness_pct: !input brightness
+              color_temp_kelvin: !input color_temp
+              transition: 1
+      - conditions:
+          - condition: trigger
+            id: leer
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input light
+      - conditions:
+          - condition: trigger
+            id: absicherung
+          - condition: state
+            entity_id: !input presence_sensor
+            state: "off"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input light

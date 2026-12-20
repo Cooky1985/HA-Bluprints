@@ -1,0 +1,131 @@
+blueprint:
+  name: Müllerinnerung mit Pop-up
+  description: 'Erinnert ans Rausstellen der Mülltonnen: sofort über eigene Aktionen (z. B. Push-Nachricht) und als Pop-up auf einem Tablet, sobald dessen Browser mit Home Assistant verbunden ist.'
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/muellerinnerung-popup/muellerinnerung_popup.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    schedule:
+      name: Zeitplan
+      description: Zeitplan-Helfer. Erinnert wird, wenn er angeht.
+      selector:
+        entity:
+          domain: schedule
+    button:
+      name: Taster
+      description: Taster zum Auslösen von Hand. Er wird auch im Pop-up angezeigt.
+      selector:
+        entity:
+          domain: input_button
+    waste_sensor:
+      name: Müll-Sensor
+      description: Sensor, dessen Text als Nachricht verwendet wird.
+      selector:
+        entity:
+          domain: sensor
+    no_waste_text:
+      name: Text ohne Abholung
+      description: Meldet der Sensor genau diesen Text, wird nicht erinnert.
+      default: Du musst morgen keine Tonne rausstellen.
+      selector:
+        text:
+    title:
+      name: Titel
+      description: Titel der Nachricht.
+      default: Müllerinnerung
+      selector:
+        text:
+    push_actions:
+      name: Benachrichtigung (Aktionen)
+      description: Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title und message zur Verfügung.
+      default: []
+      selector:
+        action:
+    screen_switch:
+      name: Bildschirm
+      description: Schalter für den Bildschirm des Tablets.
+      selector:
+        entity:
+          domain: switch
+    screensaver_switch:
+      name: Bildschirmschoner
+      description: Schalter für den Bildschirmschoner des Tablets.
+      selector:
+        entity:
+          domain: switch
+    browser_sensor:
+      name: Browser-Sensor
+      description: Sensor, der den verbundenen Browser meldet.
+      selector:
+        entity:
+          domain: sensor
+    browser_state:
+      name: Wert des Browser-Sensors
+      description: Meldet der Sensor diesen Wert, ist der Tablet-Browser verbunden.
+      default: Tablet
+      selector:
+        text:
+    browser_id:
+      name: Browser-ID
+      description: Browser-ID des Tablets in Browser Mod.
+      default: Tablet
+      selector:
+        text:
+    max_wait:
+      name: Maximale Wartezeit
+      description: So lange wird auf den Tablet-Browser gewartet.
+      default:
+        hours: 6
+      selector:
+        duration:
+mode: single
+variables:
+  waste_sensor: !input waste_sensor
+  browser_sensor: !input browser_sensor
+  browser_state: !input browser_state
+  title: !input title
+  message: "{{ states(waste_sensor) }}"
+triggers:
+  - trigger: state
+    entity_id: !input schedule
+    from: "off"
+    to: "on"
+  - trigger: state
+    entity_id: !input button
+    not_to:
+      - unavailable
+      - unknown
+conditions:
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: !input waste_sensor
+        state:
+          - !input no_waste_text
+          - unavailable
+          - unknown
+actions:
+  - alias: Benachrichtigung
+    sequence: !input push_actions
+  - action: switch.turn_on
+    target:
+      entity_id: !input screen_switch
+  - action: switch.turn_off
+    target:
+      entity_id: !input screensaver_switch
+  - alias: Warten, bis der Tablet-Browser verbunden ist
+    wait_template: "{{ is_state(browser_sensor, browser_state) }}"
+    timeout: !input max_wait
+    continue_on_timeout: false
+  - alias: Warten, bis das Dashboard geladen ist
+    delay:
+      seconds: 20
+  - action: browser_mod.more_info
+    data:
+      browser_id:
+        - !input browser_id
+      entity: !input button
+      ignore_popup_card: false
+      large: false

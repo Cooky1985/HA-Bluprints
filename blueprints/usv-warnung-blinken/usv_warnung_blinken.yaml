@@ -1,0 +1,101 @@
+blueprint:
+  name: 'Warnung: Stromausfall an der USV (Blinken)'
+  description: Lässt eine Lampe blinken, wenn die Spannung an einer überwachten Steckdose (z. B. vor der USV) ausfällt oder der Sensor nicht erreichbar ist. Das Blinken endet, sobald die Spannung wieder da ist.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/usv-warnung-blinken/usv_warnung_blinken.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    voltage_sensor:
+      name: Spannungssensor
+      description: Sensor für die Spannung der Steckdose.
+      selector:
+        entity:
+          domain: sensor
+          device_class: voltage
+    light:
+      name: Licht
+      description: Lampe oder LED-Streifen, der blinkt. Muss bei Stromausfall weiter versorgt sein.
+      selector:
+        entity:
+          domain: light
+    low_voltage:
+      name: Spannung fehlt unter
+      description: Unter diesem Wert gilt der Strom als ausgefallen.
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 400
+          step: 1
+          mode: box
+          unit_of_measurement: V
+    low_for:
+      name: Wartezeit
+      description: So lange muss die Spannung fehlen.
+      default:
+        seconds: 10
+      selector:
+        duration:
+    ok_voltage:
+      name: Spannung wieder da über
+      description: Über diesem Wert endet das Blinken.
+      default: 200
+      selector:
+        number:
+          min: 0
+          max: 400
+          step: 1
+          mode: box
+          unit_of_measurement: V
+    color:
+      name: Farbe
+      description: Farbe beim Blinken.
+      default:
+        - 255
+        - 0
+        - 0
+      selector:
+        color_rgb:
+mode: single
+triggers:
+  - trigger: state
+    entity_id: !input voltage_sensor
+    to:
+      - unavailable
+      - unknown
+  - trigger: numeric_state
+    entity_id: !input voltage_sensor
+    below: !input low_voltage
+    for: !input low_for
+actions:
+  - repeat:
+      sequence:
+        - repeat:
+            count: 5
+            sequence:
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: !input light
+                data:
+                  rgb_color: !input color
+                  brightness_pct: 100
+              - delay:
+                  milliseconds: 600
+              - action: light.turn_off
+                continue_on_error: true
+                target:
+                  entity_id: !input light
+              - delay:
+                  milliseconds: 600
+        - delay:
+            seconds: 1
+      until:
+        - condition: numeric_state
+          entity_id: !input voltage_sensor
+          above: !input ok_voltage
+  - action: light.turn_off
+    target:
+      entity_id: !input light

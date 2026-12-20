@@ -1,0 +1,80 @@
+blueprint:
+  name: Wasserlecksensor-Alarm
+  description: Startet bei einem Wasserleck ein Skript (z. B. blinkende Lampen) und Benachrichtigungen. Sobald der Sensor wieder trocken ist, wird das Skript beendet und die Lampe zurückgesetzt.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/wasserlecksensor-alarm/wasserlecksensor_alarm.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    water_sensor:
+      name: Wassermelder
+      description: Wasserlecksensor (an = nass).
+      selector:
+        entity:
+          domain: binary_sensor
+    alarm_script:
+      name: Alarm-Skript
+      description: Skript, das bei Wasser startet und bei Trockenheit beendet wird.
+      selector:
+        entity:
+          domain: script
+    light:
+      name: Licht
+      description: Lampe, die danach weiß gesetzt und ausgeschaltet wird.
+      selector:
+        entity:
+          domain: light
+    title:
+      name: Titel
+      description: Titel der Nachricht.
+      default: Wasseraustritt
+      selector:
+        text:
+    push_actions:
+      name: Benachrichtigung (Aktionen)
+      description: Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title und message zur Verfügung.
+      default: []
+      selector:
+        action:
+mode: single
+variables:
+  water_sensor: !input water_sensor
+  title: !input title
+  message: "Wasser erkannt: {{ state_attr(water_sensor, 'friendly_name') or water_sensor }}"
+triggers:
+  - trigger: state
+    entity_id: !input water_sensor
+    to: "on"
+    id: nass
+  - trigger: state
+    entity_id: !input water_sensor
+    from: "on"
+    to: "off"
+    id: trocken
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: nass
+        sequence:
+          - action: script.turn_on
+            target:
+              entity_id: !input alarm_script
+          - alias: Benachrichtigung
+            sequence: !input push_actions
+      - conditions:
+          - condition: trigger
+            id: trocken
+        sequence:
+          - action: script.turn_off
+            target:
+              entity_id: !input alarm_script
+          - action: light.turn_on
+            target:
+              entity_id: !input light
+            data:
+              color_temp_kelvin: 6500
+          - action: light.turn_off
+            target:
+              entity_id: !input light

@@ -1,0 +1,110 @@
+blueprint:
+  name: 'Haustürklingel: Kamera-Pop-up auf dem Tablet'
+  description: Schaltet beim Klingeln den Bildschirm eines Tablets ein und zeigt das Live-Bild der Türkamera als Vollbild-Pop-up.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/haustuerklingel-popup/haustuerklingel_popup.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    doorbell:
+      name: Türklingel
+      description: Ereignis-Entität der Klingel (Domain event), die nur das Klingeln meldet.
+      selector:
+        entity:
+          domain: event
+    camera:
+      name: Kamera
+      description: Kamera, deren Live-Bild gezeigt wird.
+      selector:
+        entity:
+          domain: camera
+    screen_switch:
+      name: Bildschirm
+      description: Schalter für den Bildschirm des Tablets.
+      selector:
+        entity:
+          domain: switch
+    screensaver_switch:
+      name: Bildschirmschoner
+      description: Schalter für den Bildschirmschoner des Tablets.
+      selector:
+        entity:
+          domain: switch
+    browser_sensor:
+      name: Browser-Sensor
+      description: Sensor, der den verbundenen Browser meldet.
+      selector:
+        entity:
+          domain: sensor
+    browser_state:
+      name: Wert des Browser-Sensors
+      description: Meldet der Sensor diesen Wert, ist der Tablet-Browser verbunden.
+      default: Tablet
+      selector:
+        text:
+    browser_id:
+      name: Browser-ID
+      description: Browser-ID des Tablets in Browser Mod.
+      selector:
+        text:
+    popup_seconds:
+      name: Anzeigedauer
+      description: Nach dieser Zeit schließt sich das Pop-up.
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 600
+          step: 1
+          mode: box
+          unit_of_measurement: s
+    extra_actions:
+      name: Weitere Aktionen
+      description: Laufen, nachdem das Pop-up geöffnet wurde, z. B. Lampen blinken lassen.
+      default: []
+      selector:
+        action:
+mode: single
+variables:
+  browser_sensor: !input browser_sensor
+  browser_state: !input browser_state
+  popup_seconds: !input popup_seconds
+triggers:
+  - trigger: state
+    entity_id: !input doorbell
+    not_from: unavailable
+    not_to:
+      - unavailable
+      - unknown
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: !input screen_switch
+  - action: switch.turn_off
+    target:
+      entity_id: !input screensaver_switch
+  - alias: Warten, bis der Tablet-Browser verbunden ist
+    wait_template: "{{ is_state(browser_sensor, browser_state) }}"
+    timeout:
+      seconds: 20
+    continue_on_timeout: true
+  - delay:
+      seconds: 1
+  - action: browser_mod.popup
+    data:
+      browser_id:
+        - !input browser_id
+      initial_style: fullscreen
+      dismissable: true
+      autoclose: true
+      timeout: "{{ (popup_seconds | int) * 1000 }}"
+      timeout_action:
+        action: browser_mod.close_popup
+      content:
+        type: picture-glance
+        camera_image: !input camera
+        camera_view: live
+        entities: []
+  - alias: Weitere Aktionen
+    sequence: !input extra_actions

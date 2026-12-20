@@ -1,0 +1,79 @@
+blueprint:
+  name: 'Wetterstation: Ping-Status melden'
+  description: Meldet, wenn ein Gerät eine Zeit lang nicht auf Ping antwortet, und meldet, wenn es danach wieder erreichbar ist.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/wetterstation-ping-status/wetterstation_ping_status.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    ping_sensor:
+      name: Ping-Sensor
+      description: Sensor, der die Erreichbarkeit meldet (an = erreichbar).
+      selector:
+        entity:
+          domain: binary_sensor
+    device_name:
+      name: Gerätename
+      description: Name des Geräts in den Nachrichten.
+      default: Wetterstation
+      selector:
+        text:
+    offline_seconds:
+      name: Wartezeit
+      description: So lange muss das Gerät ohne Antwort sein.
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 3600
+          step: 1
+          mode: box
+          unit_of_measurement: s
+    push_actions:
+      name: Benachrichtigung (Aktionen)
+      description: Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title, message und ereignis (offline oder online) zur Verfügung.
+      default: []
+      selector:
+        action:
+mode: single
+variables:
+  device_name: !input device_name
+  offline_seconds: !input offline_seconds
+triggers:
+  - trigger: state
+    entity_id: !input ping_sensor
+    to: "off"
+    for:
+      seconds: !input offline_seconds
+    id: offline
+  - trigger: state
+    entity_id: !input ping_sensor
+    from: "off"
+    to: "on"
+    id: online
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: offline
+        sequence:
+          - variables:
+              ereignis: offline
+              title: "{{ device_name }} nicht erreichbar"
+              message: "{{ device_name }} antwortet seit {{ offline_seconds | int }} Sekunden nicht auf Ping."
+          - alias: Benachrichtigung
+            sequence: !input push_actions
+      - conditions:
+          - condition: trigger
+            id: online
+          - alias: Nur melden, wenn der Ausfall lang genug war
+            condition: template
+            value_template: "{{ (now() - trigger.from_state.last_changed).total_seconds() >= offline_seconds | int }}"
+        sequence:
+          - variables:
+              ereignis: online
+              title: "{{ device_name }} wieder erreichbar"
+              message: "{{ device_name }} antwortet wieder auf Ping."
+          - alias: Benachrichtigung
+            sequence: !input push_actions

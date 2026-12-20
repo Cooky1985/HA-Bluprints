@@ -1,0 +1,90 @@
+blueprint:
+  name: Tür abschließen beim Verlassen
+  description: Schließt die Haustür ab, sobald alle gewählten Handys weiter als der eingestellte Abstand vom Zuhause entfernt sind, und meldet es. Wird das Schloss von Hand abgeschlossen und niemand ist in der Nähe, kommt ebenfalls eine Meldung.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/tuer-schliessen-verlassen/tuer_schliessen_verlassen.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    distance_sensors:
+      name: Entfernungssensoren
+      description: Je Handy ein Sensor mit der Entfernung zum Zuhause in Metern (Integration Näherung).
+      selector:
+        entity:
+          domain: sensor
+          multiple: true
+    distance:
+      name: Abstand
+      description: Ab dieser Entfernung gilt ein Handy als weg.
+      default: 33
+      selector:
+        number:
+          min: 5
+          max: 5000
+          step: 1
+          mode: box
+          unit_of_measurement: m
+    lock_entity:
+      name: Türschloss
+      description: Schloss, das abgeschlossen wird.
+      selector:
+        entity:
+          domain: lock
+    extra_actions:
+      name: Weitere Aktionen
+      description: Laufen vor dem Abschließen, z. B. Alarmanlage scharf schalten.
+      default: []
+      selector:
+        action:
+    title:
+      name: Titel
+      description: Titel der Nachricht.
+      default: Haustür abgeschlossen
+      selector:
+        text:
+    message:
+      name: Nachricht
+      description: Text der Nachricht.
+      default: Die Haustür ist abgeschlossen.
+      selector:
+        text:
+    push_actions:
+      name: Benachrichtigung (Aktionen)
+      description: Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title und message zur Verfügung.
+      default: []
+      selector:
+        action:
+mode: single
+variables:
+  title: !input title
+  message: !input message
+triggers:
+  - trigger: numeric_state
+    entity_id: !input distance_sensors
+    above: !input distance
+    id: verlassen
+  - trigger: state
+    entity_id: !input lock_entity
+    from: unlocked
+    to: locked
+    id: schloss
+conditions:
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: schloss
+      - condition: state
+        entity_id: !input lock_entity
+        state: unlocked
+  - condition: numeric_state
+    entity_id: !input distance_sensors
+    above: !input distance
+actions:
+  - alias: Weitere Aktionen
+    sequence: !input extra_actions
+  - action: lock.lock
+    target:
+      entity_id: !input lock_entity
+  - alias: Benachrichtigung
+    sequence: !input push_actions

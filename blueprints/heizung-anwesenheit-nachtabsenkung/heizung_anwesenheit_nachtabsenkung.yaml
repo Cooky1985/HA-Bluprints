@@ -1,0 +1,205 @@
+blueprint:
+  name: 'Heizung: Anwesenheit + Nachtabsenkung + Sommer/Winter'
+  description: Schaltet Thermostate nach Außentemperatur und Sommerbetrieb ein und aus und wählt die Voreinstellung nach Anwesenheit und Uhrzeit (zuhause, Nacht, abwesend). Von Hand eingestellte Temperaturen bleiben bis zum nächsten Ereignis bestehen.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/heizung-anwesenheit-nachtabsenkung/heizung_anwesenheit_nachtabsenkung.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    thermostats:
+      name: Thermostate
+      description: Thermostate, die gesteuert werden.
+      selector:
+        entity:
+          domain: climate
+          multiple: true
+    persons:
+      name: Personen
+      description: Geheizt wird normal, wenn mindestens eine dieser Personen zuhause ist.
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    outdoor_sensor:
+      name: Außentemperatur
+      description: Sensor für die Außentemperatur.
+      selector:
+        entity:
+          domain: sensor
+          device_class: temperature
+    summer_sensor:
+      name: Sommerbetrieb
+      description: binary_sensor oder input_boolean. Ist er an, bleiben die Thermostate aus.
+      selector:
+        entity:
+          domain:
+            - binary_sensor
+            - input_boolean
+    off_above:
+      name: Heizung aus über
+      description: Über dieser Außentemperatur werden die Thermostate ausgeschaltet.
+      default: 12.9
+      selector:
+        number:
+          min: 0
+          max: 30
+          step: 0.1
+          mode: box
+          unit_of_measurement: °C
+    heat_below:
+      name: Heizung an unter
+      description: Unter dieser Außentemperatur wird geheizt.
+      default: 13
+      selector:
+        number:
+          min: 0
+          max: 30
+          step: 0.1
+          mode: box
+          unit_of_measurement: °C
+    night_start:
+      name: Beginn der Nachtabsenkung
+      description: Ab dieser Uhrzeit gilt die Voreinstellung für die Nacht.
+      default: '21:00:00'
+      selector:
+        time:
+    night_end:
+      name: Ende der Nachtabsenkung
+      description: Ab dieser Uhrzeit gilt wieder die Voreinstellung für zuhause.
+      default: 04:00:00
+      selector:
+        time:
+    preset_home:
+      name: Voreinstellung zuhause
+      description: Preset der Thermostate am Tag.
+      default: home
+      selector:
+        text:
+    preset_sleep:
+      name: Voreinstellung Nacht
+      description: Preset der Thermostate in der Nacht.
+      default: sleep
+      selector:
+        text:
+    preset_away:
+      name: Voreinstellung abwesend
+      description: Preset der Thermostate, wenn niemand zuhause ist.
+      default: away
+      selector:
+        text:
+mode: restart
+triggers:
+  - trigger: numeric_state
+    entity_id: !input outdoor_sensor
+    above: !input off_above
+  - trigger: numeric_state
+    entity_id: !input outdoor_sensor
+    below: !input heat_below
+  - trigger: state
+    entity_id: !input persons
+    not_to:
+      - unavailable
+      - unknown
+  - trigger: time
+    at: !input night_start
+  - trigger: time
+    at: !input night_end
+  - trigger: state
+    entity_id: !input summer_sensor
+    not_to:
+      - unavailable
+      - unknown
+actions:
+  - choose:
+      - alias: Sommerbetrieb oder zu warm
+        conditions:
+          - condition: or
+            conditions:
+              - condition: numeric_state
+                entity_id: !input outdoor_sensor
+                above: !input off_above
+              - condition: state
+                entity_id: !input summer_sensor
+                state: "on"
+        sequence:
+          - action: climate.set_hvac_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              hvac_mode: "off"
+      - alias: Niemand zuhause
+        conditions:
+          - condition: numeric_state
+            entity_id: !input outdoor_sensor
+            below: !input heat_below
+          - condition: not
+            conditions:
+              - condition: state
+                entity_id: !input persons
+                state: home
+                match: any
+        sequence:
+          - action: climate.set_hvac_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              hvac_mode: heat
+          - action: climate.set_preset_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              preset_mode: !input preset_away
+      - alias: Nacht
+        conditions:
+          - condition: numeric_state
+            entity_id: !input outdoor_sensor
+            below: !input heat_below
+          - condition: state
+            entity_id: !input persons
+            state: home
+            match: any
+          - condition: time
+            after: !input night_start
+            before: !input night_end
+        sequence:
+          - action: climate.set_hvac_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              hvac_mode: heat
+          - action: climate.set_preset_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              preset_mode: !input preset_sleep
+      - alias: Tag
+        conditions:
+          - condition: numeric_state
+            entity_id: !input outdoor_sensor
+            below: !input heat_below
+          - condition: state
+            entity_id: !input persons
+            state: home
+            match: any
+          - condition: time
+            after: !input night_end
+            before: !input night_start
+        sequence:
+          - action: climate.set_hvac_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              hvac_mode: heat
+          - action: climate.set_preset_mode
+            continue_on_error: true
+            target:
+              entity_id: !input thermostats
+            data:
+              preset_mode: !input preset_home

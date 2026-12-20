@@ -1,0 +1,36 @@
+blueprint:
+  name: 'Heizung: Taster Thermostate zurücksetzen'
+  description: Führt beim Drücken eines Tasters die Heizungsautomation einmal aus. Damit werden von Hand geänderte Thermostate wieder auf den vorgesehenen Zustand gesetzt.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/heizung-thermostate-zuruecksetzen/heizung_thermostate_zuruecksetzen.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    button:
+      name: Taster
+      description: Taster, der das Zurücksetzen auslöst.
+      selector:
+        entity:
+          domain:
+            - input_button
+            - button
+    heating_automation:
+      name: Heizungsautomation
+      description: Automation, die die Thermostate einstellt.
+      selector:
+        entity:
+          domain: automation
+mode: single
+triggers:
+  - trigger: state
+    entity_id: !input button
+    not_to:
+      - unavailable
+      - unknown
+actions:
+  - action: automation.trigger
+    target:
+      entity_id: !input heating_automation
+    data:
+      skip_condition: false

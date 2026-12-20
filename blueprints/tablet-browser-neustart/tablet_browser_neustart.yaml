@@ -1,0 +1,42 @@
+blueprint:
+  name: Tablet-Browser automatisch neu starten
+  description: Drückt zu festen Uhrzeiten und nach dem Start von Home Assistant den Taster, der den Browser eines Wand-Tablets neu startet.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/tablet-browser-neustart/tablet_browser_neustart.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    restart_button:
+      name: Neustart-Taster
+      description: Taster, der den Browser neu startet.
+      selector:
+        entity:
+          domain: button
+    times:
+      name: Uhrzeiten
+      description: Zu diesen Uhrzeiten wird neu gestartet, im Format HH:MM:SS.
+      default:
+        - 01:00:00
+        - 04:30:00
+        - '18:00:00'
+      selector:
+        text:
+          multiple: true
+    on_ha_start:
+      name: Nach HA-Start
+      description: Auch nach dem Start von Home Assistant neu starten.
+      default: true
+      selector:
+        boolean:
+mode: single
+triggers:
+  - trigger: time
+    at: !input times
+  - trigger: homeassistant
+    event: start
+    enabled: !input on_ha_start
+actions:
+  - action: button.press
+    target:
+      entity_id: !input restart_button

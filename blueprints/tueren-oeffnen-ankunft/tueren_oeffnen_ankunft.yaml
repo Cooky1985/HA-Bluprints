@@ -1,0 +1,151 @@
+blueprint:
+  name: Tür öffnen bei Ankunft (mit Bestätigung)
+  description: Fragt bei der Ankunft auf dem Handy nach und schaltet nach der Bestätigung die Alarmanlage unscharf und schließt die Tür auf. Wird die Tür mit dem Schlüssel aufgeschlossen, wird sofort unscharf geschaltet. Für jede Person eine eigene Automation anlegen.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/tueren-oeffnen-ankunft/tueren_oeffnen_ankunft.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    distance_sensor:
+      name: Entfernungssensor
+      description: Sensor mit der Entfernung des Handys zum Zuhause in Metern (Integration Näherung).
+      selector:
+        entity:
+          domain: sensor
+    distance:
+      name: Abstand
+      description: Unter dieser Entfernung gilt die Person als angekommen.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 1000
+          step: 1
+          mode: box
+          unit_of_measurement: m
+    lock_entity:
+      name: Türschloss
+      description: Schloss, das aufgeschlossen wird.
+      selector:
+        entity:
+          domain: lock
+    alarm_panel:
+      name: Alarmanlage
+      description: Alarmanlage, z. B. Alarmo.
+      selector:
+        entity:
+          domain: alarm_control_panel
+    alarm_code:
+      name: Code der Alarmanlage
+      description: Leer lassen, wenn zum Unscharfschalten kein Code nötig ist.
+      default: ''
+      selector:
+        text:
+          type: password
+    notify_service:
+      name: Benachrichtigungsdienst
+      description: Aktion der Companion-App dieser Person, z. B. notify.mobile_app_mein_handy.
+      selector:
+        text:
+    title:
+      name: Titel
+      description: Titel der Nachricht.
+      default: Du kommst an!
+      selector:
+        text:
+    message:
+      name: Nachricht
+      description: Text der Nachricht.
+      default: Alarmanlage ausschalten und Haustür öffnen?
+      selector:
+        text:
+    confirm_time:
+      name: Zeit zum Bestätigen
+      description: So lange gilt die Nachfrage.
+      default:
+        minutes: 5
+      selector:
+        duration:
+    disarm_on_unlock:
+      name: Beim Aufschließen unscharf schalten
+      description: Schaltet unscharf, sobald das Schloss aufgeschlossen wird. Bei mehreren Personen nur in einer Automation einschalten.
+      default: true
+      selector:
+        boolean:
+mode: parallel
+max: 4
+variables:
+  alarm_code: !input alarm_code
+  notify_service: !input notify_service
+  aktion_oeffnen: "{{ 'OEFFNEN_' ~ (this.entity_id.split('.')[1] | upper) }}"
+  aktion_nein: "{{ 'NEIN_' ~ (this.entity_id.split('.')[1] | upper) }}"
+triggers:
+  - trigger: numeric_state
+    entity_id: !input distance_sensor
+    below: !input distance
+    id: ankunft
+  - trigger: state
+    entity_id: !input lock_entity
+    from: locked
+    to: unlocked
+    id: schloss
+    enabled: !input disarm_on_unlock
+conditions:
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: schloss
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: ankunft
+          - condition: state
+            entity_id: !input lock_entity
+            state: locked
+          - alias: Nur echte Ankünfte, nicht nach Neustart oder Sensorausfall
+            condition: template
+            value_template: "{{ trigger.from_state is not none and is_number(trigger.from_state.state) }}"
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: schloss
+        sequence:
+          - action: alarm_control_panel.alarm_disarm
+            target:
+              entity_id: !input alarm_panel
+            data: "{{ {'code': alarm_code} if alarm_code else {} }}"
+    default:
+      - action: "{{ notify_service }}"
+        data:
+          title: !input title
+          message: !input message
+          data:
+            actions:
+              - action: "{{ aktion_oeffnen }}"
+                title: Öffnen & Entschärfen
+              - action: "{{ aktion_nein }}"
+                title: Nein
+      - wait_for_trigger:
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ aktion_oeffnen }}"
+            id: oeffnen
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ aktion_nein }}"
+            id: nein
+        timeout: !input confirm_time
+        continue_on_timeout: false
+      - condition: template
+        value_template: "{{ wait.trigger.id == 'oeffnen' }}"
+      - action: alarm_control_panel.alarm_disarm
+        target:
+          entity_id: !input alarm_panel
+        data: "{{ {'code': alarm_code} if alarm_code else {} }}"
+      - action: lock.unlock
+        target:
+          entity_id: !input lock_entity

@@ -1,0 +1,85 @@
+blueprint:
+  name: Laden Fahrrad (nach Leistung)
+  description: Schaltet Ladegeräte ein, sobald ein Leistungssensor länger über einem Grenzwert liegt, und wieder aus, wenn die Leistung darunter fällt.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/laden-fahrrad/laden_fahrrad.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    power_sensor:
+      name: Leistungssensor
+      description: Sensor, dessen Leistung entscheidet.
+      selector:
+        entity:
+          domain: sensor
+          device_class: power
+    charger_target:
+      name: Ladegeräte
+      description: Schalter der Ladegeräte.
+      selector:
+        target:
+          entity:
+            domain: switch
+    on_above:
+      name: Einschalten über
+      description: Über dieser Leistung wird eingeschaltet.
+      default: 100
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 1
+          mode: box
+          unit_of_measurement: W
+    on_for:
+      name: Wartezeit Einschalten
+      description: So lange muss die Leistung darüber liegen.
+      default:
+        minutes: 5
+      selector:
+        duration:
+    off_below:
+      name: Ausschalten unter
+      description: Unter dieser Leistung wird ausgeschaltet.
+      default: 99
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 1
+          mode: box
+          unit_of_measurement: W
+    off_for:
+      name: Wartezeit Ausschalten
+      description: So lange muss die Leistung darunter liegen.
+      default:
+        minutes: 2
+      selector:
+        duration:
+mode: single
+triggers:
+  - trigger: numeric_state
+    entity_id: !input power_sensor
+    above: !input on_above
+    for: !input on_for
+    id: an
+  - trigger: numeric_state
+    entity_id: !input power_sensor
+    below: !input off_below
+    for: !input off_for
+    id: aus
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: an
+        sequence:
+          - action: switch.turn_on
+            target: !input charger_target
+      - conditions:
+          - condition: trigger
+            id: aus
+        sequence:
+          - action: switch.turn_off
+            target: !input charger_target

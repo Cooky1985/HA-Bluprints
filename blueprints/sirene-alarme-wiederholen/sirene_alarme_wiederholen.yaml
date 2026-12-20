@@ -1,0 +1,191 @@
+blueprint:
+  name: 'Sirene: Alarme wiederholen'
+  description: Spielt auf einer Sirene je nach Alarm einen eigenen Ton und wiederholt ihn, solange der Alarm ansteht. Vorrang haben in dieser Reihenfolge Rauch, Einbruch, Wasser und Sabotage.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/sirene-alarme-wiederholen/sirene_alarme_wiederholen.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    alarm_panel:
+      name: Alarmanlage
+      description: Alarmanlage, z. B. Alarmo.
+      selector:
+        entity:
+          domain: alarm_control_panel
+    smoke_sensors:
+      name: Rauchmelder
+      description: Rauchmelder (an = Alarm).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    water_sensors:
+      name: Wassermelder
+      description: Wasserlecksensoren (an = Wasser).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    tamper_sensors:
+      name: Sabotagekontakte
+      description: Sabotagekontakte, z. B. der Sirene (an = Sabotage).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    siren_switch:
+      name: Sirene ein/aus
+      description: Schalter, der die Sirene startet und stoppt.
+      selector:
+        entity:
+          domain: switch
+    sound_select:
+      name: Auswahl Ton
+      description: Auswahl-Entität für den Sirenenton.
+      selector:
+        entity:
+          domain: select
+    volume_select:
+      name: Auswahl Lautstärke
+      description: Auswahl-Entität für die Lautstärke.
+      selector:
+        entity:
+          domain: select
+    duration_number:
+      name: Alarmdauer
+      description: Zahlen-Entität für die Dauer in Sekunden.
+      selector:
+        entity:
+          domain: number
+    sound_enable:
+      name: Ton aktiv
+      description: Schalter, der den Ton der Sirene freigibt.
+      selector:
+        entity:
+          domain: switch
+    light_enable:
+      name: Licht aktiv
+      description: Schalter, der das Blitzlicht der Sirene freigibt.
+      selector:
+        entity:
+          domain: switch
+    toene:
+      name: Töne
+      description: 'Einstellungen je Ereignis: ton und laut müssen Optionen der Sirene sein, dauer und pause in Sekunden, licht true oder false.'
+      default:
+        rauch:
+          ton: siren_emergency
+          laut: max
+          dauer: 180
+          pause: 3
+          licht: true
+        einbruch:
+          ton: siren_classic
+          laut: max
+          dauer: 180
+          pause: 3
+          licht: true
+        wasser:
+          ton: siren_warning
+          laut: high
+          dauer: 60
+          pause: 5
+          licht: true
+        sabotage:
+          ton: siren_rapid
+          laut: high
+          dauer: 30
+          pause: 5
+          licht: true
+      selector:
+        object:
+mode: restart
+variables:
+  alarm_panel: !input alarm_panel
+  rauch: !input smoke_sensors
+  wasser: !input water_sensors
+  sabotage: !input tamper_sensors
+  toene: !input toene
+triggers:
+  - trigger: state
+    entity_id: !input smoke_sensors
+    to:
+      - "on"
+      - "off"
+  - trigger: state
+    entity_id: !input water_sensors
+    to:
+      - "on"
+      - "off"
+  - trigger: state
+    entity_id: !input tamper_sensors
+    to:
+      - "on"
+      - "off"
+  - trigger: state
+    entity_id: !input alarm_panel
+    to: triggered
+  - trigger: state
+    entity_id: !input alarm_panel
+    from: triggered
+actions:
+  - repeat:
+      while:
+        - condition: template
+          value_template: >-
+            {{ is_state(alarm_panel, 'triggered')
+               or (rauch + wasser + sabotage) | select('is_state', 'on') | list | count > 0 }}
+      sequence:
+        - variables:
+            aktiv: >-
+              {% if rauch | select('is_state', 'on') | list | count > 0 %}rauch
+              {%- elif is_state(alarm_panel, 'triggered') %}einbruch
+              {%- elif wasser | select('is_state', 'on') | list | count > 0 %}wasser
+              {%- else %}sabotage
+              {%- endif %}
+        - action: switch.turn_off
+          target:
+            entity_id: !input siren_switch
+        - action: select.select_option
+          target:
+            entity_id: !input sound_select
+          data:
+            option: "{{ toene[aktiv].ton }}"
+        - action: select.select_option
+          target:
+            entity_id: !input volume_select
+          data:
+            option: "{{ toene[aktiv].laut }}"
+        - action: number.set_value
+          target:
+            entity_id: !input duration_number
+          data:
+            value: "{{ toene[aktiv].dauer }}"
+        - action: switch.turn_on
+          target:
+            entity_id: !input sound_enable
+        - if:
+            - condition: template
+              value_template: "{{ toene[aktiv].licht }}"
+          then:
+            - action: switch.turn_on
+              target:
+                entity_id: !input light_enable
+          else:
+            - action: switch.turn_off
+              target:
+                entity_id: !input light_enable
+        - delay:
+            milliseconds: 500
+        - action: switch.turn_on
+          target:
+            entity_id: !input siren_switch
+        - delay:
+            seconds: "{{ toene[aktiv].dauer + toene[aktiv].pause }}"
+  - action: switch.turn_off
+    target:
+      entity_id: !input siren_switch

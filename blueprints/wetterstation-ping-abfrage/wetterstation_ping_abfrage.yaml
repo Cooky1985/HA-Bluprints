@@ -1,0 +1,44 @@
+blueprint:
+  name: 'Wetterstation Ping: regelmäßige Abfrage'
+  description: Aktualisiert einen Ping-Sensor (oder eine andere abfragbare Entität) in einem festen Abstand.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/wetterstation-ping-abfrage/wetterstation_ping_abfrage.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    entity:
+      name: Entität
+      description: Entität, die aktualisiert wird.
+      selector:
+        entity: {}
+    interval:
+      name: Abstand
+      description: Wie oft abgefragt wird.
+      default: /1
+      selector:
+        select:
+          options:
+            - label: Jede Minute
+              value: /1
+            - label: Alle 2 Minuten
+              value: /2
+            - label: Alle 5 Minuten
+              value: /5
+            - label: Alle 10 Minuten
+              value: /10
+            - label: Alle 15 Minuten
+              value: /15
+            - label: Alle 30 Minuten
+              value: /30
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time_pattern
+    minutes: !input interval
+actions:
+  - action: homeassistant.update_entity
+    continue_on_error: true
+    data:
+      entity_id:
+        - !input entity

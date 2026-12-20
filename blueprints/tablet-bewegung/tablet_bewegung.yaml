@@ -1,0 +1,76 @@
+blueprint:
+  name: Tablet-Bildschirm nach Anwesenheit
+  description: Schaltet den Bildschirm eines Wand-Tablets bei Anwesenheit ein und ohne Anwesenheit aus.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/tablet-bewegung/tablet_bewegung.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    presence_sensor:
+      name: Präsenzmelder
+      description: Sensor, der Anwesenheit im Raum meldet.
+      selector:
+        entity:
+          domain: binary_sensor
+    screen_switch:
+      name: Bildschirm
+      description: Schalter für den Bildschirm des Tablets.
+      selector:
+        entity:
+          domain: switch
+    screensaver_switch:
+      name: Bildschirmschoner
+      description: Schalter für den Bildschirmschoner des Tablets.
+      selector:
+        entity:
+          domain: switch
+    follow_up:
+      name: Nachlauf
+      description: Ist der Bildschirm so lange an und niemand da, geht er wieder aus.
+      default:
+        minutes: 2
+      selector:
+        duration:
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: !input presence_sensor
+    to: "on"
+    id: anwesend
+  - trigger: state
+    entity_id: !input presence_sensor
+    to: "off"
+    id: leer
+  - trigger: state
+    entity_id: !input screen_switch
+    to: "on"
+    for: !input follow_up
+    id: nachlauf
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: anwesend
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: !input screen_switch
+          - action: switch.turn_off
+            target:
+              entity_id: !input screensaver_switch
+      - conditions:
+          - condition: trigger
+            id:
+              - leer
+              - nachlauf
+          - condition: state
+            entity_id: !input presence_sensor
+            state: "off"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: !input screensaver_switch
+          - action: switch.turn_off
+            target:
+              entity_id: !input screen_switch

@@ -1,0 +1,61 @@
+blueprint:
+  name: Herd automatisch aus (Uhrzeit)
+  description: Schaltet den Herd (oder einen anderen Schalter) zu einer festen Uhrzeit aus.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/herd-auto-aus/herd_auto_aus.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    switch_target:
+      name: Schalter
+      description: Schalter, die ausgeschaltet werden.
+      selector:
+        target:
+          entity:
+            domain: switch
+    off_time:
+      name: Uhrzeit
+      description: Zu dieser Uhrzeit wird ausgeschaltet.
+      default: '21:00:00'
+      selector:
+        time:
+    weekdays:
+      name: Wochentage
+      description: An diesen Wochentagen ist die Automation aktiv.
+      default:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Montag
+              value: mon
+            - label: Dienstag
+              value: tue
+            - label: Mittwoch
+              value: wed
+            - label: Donnerstag
+              value: thu
+            - label: Freitag
+              value: fri
+            - label: Samstag
+              value: sat
+            - label: Sonntag
+              value: sun
+mode: single
+triggers:
+  - trigger: time
+    at: !input off_time
+conditions:
+  - condition: time
+    weekday: !input weekdays
+actions:
+  - action: switch.turn_off
+    target: !input switch_target

@@ -1,0 +1,50 @@
+blueprint:
+  name: Mückenstecker nachts (feste Zeiten)
+  description: Schaltet einen Mückenstecker (oder einen anderen Schalter) zu festen Uhrzeiten ein und aus.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/mueckenstecker-nachts/mueckenstecker_nachts.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    switch_target:
+      name: Schalter
+      description: Schalter oder Steckdosen, die geschaltet werden.
+      selector:
+        target:
+          entity:
+            domain: switch
+    on_time:
+      name: Einschaltzeit
+      description: Uhrzeit zum Einschalten.
+      default: '19:00:00'
+      selector:
+        time:
+    off_time:
+      name: Ausschaltzeit
+      description: Uhrzeit zum Ausschalten.
+      default: 05:00:00
+      selector:
+        time:
+mode: single
+triggers:
+  - trigger: time
+    at: !input on_time
+    id: an
+  - trigger: time
+    at: !input off_time
+    id: aus
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: an
+        sequence:
+          - action: switch.turn_on
+            target: !input switch_target
+      - conditions:
+          - condition: trigger
+            id: aus
+        sequence:
+          - action: switch.turn_off
+            target: !input switch_target
