@@ -59,7 +59,7 @@ fehlenden oder nicht verfügbaren Messwerten wird nicht erinnert.
 | Schwelle Luftfeuchtigkeit | nein | 60 % | Relativ, innen |
 | Wartezeit Luftfeuchtigkeit | nein | 5 Minuten | |
 | Wiederholung | nein | alle 2 Stunden | 1 bis 4 Stunden |
-| Beginn / Ende | nein | 09:00 / 20:00 | Zeitfenster |
+| Erinnerungen ab / bis | nein | 09:00 / 20:00 | Zeitspanne, in der erinnert wird (eigener Abschnitt "Zeitspanne") |
 
 In den Texten der weiteren Benachrichtigung stehen die Variablen `room_name`,
 `humidity_sensor` und `ah_diff` (absolute Luftfeuchtigkeit innen minus außen in

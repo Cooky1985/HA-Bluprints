@@ -48,6 +48,22 @@ blueprint:
             entity:
               domain: binary_sensor
               multiple: true
+    zeitspanne:
+      name: Zeitspanne
+      icon: mdi:clock-outline
+      input:
+        start_time:
+          name: Erinnerungen ab (Uhrzeit)
+          description: Frühester Zeitpunkt am Tag, zu dem erinnert wird.
+          default: "09:00:00"
+          selector:
+            time:
+        end_time:
+          name: Erinnerungen bis (Uhrzeit)
+          description: Ab dieser Uhrzeit wird nicht mehr erinnert.
+          default: "20:00:00"
+          selector:
+            time:
     anwesenheit_aussen:
       name: Anwesenheit und Außenluft
       icon: mdi:weather-partly-rainy
@@ -158,16 +174,6 @@ blueprint:
                   value: "/3"
                 - label: Alle 4 Stunden
                   value: "/4"
-        start_time:
-          name: Beginn
-          default: "09:00:00"
-          selector:
-            time:
-        end_time:
-          name: Ende
-          default: "20:00:00"
-          selector:
-            time:
 
 mode: single
 max_exceeded: silent
