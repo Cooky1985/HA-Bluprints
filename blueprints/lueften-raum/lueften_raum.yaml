@@ -1,0 +1,220 @@
+blueprint:
+  name: Lüftungserinnerung pro Raum (Luftfeuchtigkeit + Wetter)
+  description: >
+    Erinnert ans Lüften eines einzelnen Raums, wenn die Luftfeuchtigkeit zu hoch
+    ist und das Fenster zu ist. Es wird nur im eingestellten Zeitfenster erinnert,
+    nur wenn jemand zuhause ist und nicht, solange es draußen regnet. Hört der
+    Regen auf und der Raum ist noch zu feucht, kommt die Erinnerung nach einer
+    Wartezeit nachträglich. Für jeden Raum eine eigene Automation anlegen.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/lueften-raum/lueften_raum.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    raum:
+      name: Raum
+      icon: mdi:home-outline
+      input:
+        room_name:
+          name: Raumname
+          description: Wird in den Ansagen und Nachrichten verwendet, z. B. "Küche".
+          selector:
+            text:
+        humidity_sensor:
+          name: Luftfeuchtigkeitssensor
+          description: Sensor für die Luftfeuchtigkeit im Raum.
+          selector:
+            entity:
+              domain: sensor
+              device_class: humidity
+        window_sensors:
+          name: Fensterkontakt(e)
+          description: >
+            Erinnert wird nur, wenn alle gewählten Kontakte "geschlossen" (aus) melden.
+          selector:
+            entity:
+              domain: binary_sensor
+              multiple: true
+    anwesenheit_wetter:
+      name: Anwesenheit und Wetter
+      icon: mdi:weather-rainy
+      input:
+        persons:
+          name: Personen
+          description: Erinnert wird nur, wenn mindestens eine dieser Personen zuhause ist.
+          selector:
+            entity:
+              domain: person
+              multiple: true
+        weather_entity:
+          name: Wetter-Entität
+          description: Wetterdaten für draußen, um bei Regen nicht ans Lüften zu erinnern.
+          selector:
+            entity:
+              domain: weather
+        bad_weather_states:
+          name: Wetterlagen ohne Lüften
+          description: Bei diesen Wetterlagen wird nicht erinnert.
+          default:
+            - rainy
+            - pouring
+            - lightning-rainy
+            - snowy-rainy
+            - hail
+          selector:
+            select:
+              multiple: true
+              options:
+                - label: Regen
+                  value: rainy
+                - label: Starkregen
+                  value: pouring
+                - label: Gewitter mit Regen
+                  value: lightning-rainy
+                - label: Schneeregen
+                  value: snowy-rainy
+                - label: Hagel
+                  value: hail
+                - label: Gewitter
+                  value: lightning
+                - label: Schnee
+                  value: snowy
+                - label: Nebel
+                  value: fog
+        rain_over_wait:
+          name: Wartezeit nach Regenende
+          description: >
+            So lange muss das Wetter wieder trocken sein, bevor nachträglich erinnert wird.
+          default:
+            minutes: 10
+          selector:
+            duration:
+    benachrichtigung:
+      name: Benachrichtigung
+      icon: mdi:bell-ring
+      input:
+        alexa_speakers:
+          name: Alexa-Lautsprecher
+          description: >
+            Auf diesen Echo-Geräten wird die Erinnerung angesagt (notify.alexa_media).
+            Leer lassen für keine Ansage.
+          default: []
+          selector:
+            entity:
+              domain: media_player
+              multiple: true
+        push_actions:
+          name: Weitere Benachrichtigung (Aktionen)
+          description: >
+            Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen
+            room_name (Raumname) und humidity_sensor (Sensor) zur Verfügung, z. B.
+            {{ states(humidity_sensor) }}.
+          default: []
+          selector:
+            action:
+    einstellungen:
+      name: Einstellungen
+      icon: mdi:cog
+      collapsed: true
+      input:
+        humidity_threshold:
+          name: Schwelle Luftfeuchtigkeit
+          description: Ab diesem Wert wird gelüftet.
+          default: 60
+          selector:
+            number:
+              min: 40
+              max: 80
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+        humidity_wait:
+          name: Wartezeit Luftfeuchtigkeit
+          description: So lange muss der Wert über der Schwelle liegen.
+          default:
+            minutes: 5
+          selector:
+            duration:
+        repeat_hours:
+          name: Wiederholung
+          description: Wie oft erneut erinnert wird, solange es feucht bleibt.
+          default: /2
+          selector:
+            select:
+              options:
+                - label: Jede Stunde
+                  value: /1
+                - label: Alle 2 Stunden
+                  value: /2
+                - label: Alle 3 Stunden
+                  value: /3
+                - label: Alle 4 Stunden
+                  value: /4
+        start_time:
+          name: Beginn
+          default: "10:00:00"
+          selector:
+            time:
+        end_time:
+          name: Ende
+          default: "20:00:00"
+          selector:
+            time:
+mode: single
+max_exceeded: silent
+variables:
+  room_name: !input room_name
+  humidity_sensor: !input humidity_sensor
+  alexa_speakers: !input alexa_speakers
+triggers:
+  - trigger: numeric_state
+    entity_id: !input humidity_sensor
+    above: !input humidity_threshold
+    for: !input humidity_wait
+    id: feucht
+  - trigger: time_pattern
+    hours: !input repeat_hours
+    minutes: 0
+    seconds: 0
+    id: wiederholung
+  - trigger: state
+    entity_id: !input weather_entity
+    from: !input bad_weather_states
+    not_to: !input bad_weather_states
+    for: !input rain_over_wait
+    id: regen_vorbei
+conditions:
+  - condition: time
+    after: !input start_time
+    before: !input end_time
+  - condition: state
+    entity_id: !input persons
+    state: home
+    match: any
+  - condition: numeric_state
+    entity_id: !input humidity_sensor
+    above: !input humidity_threshold
+  - condition: state
+    entity_id: !input window_sensors
+    state: "off"
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: !input weather_entity
+        state: !input bad_weather_states
+actions:
+  - alias: Weitere Benachrichtigung
+    sequence: !input push_actions
+  - alias: Ansage auf Alexa
+    if:
+      - condition: template
+        value_template: "{{ alexa_speakers | length > 0 }}"
+    then:
+      - action: notify.alexa_media
+        continue_on_error: true
+        data:
+          message: Bitte jetzt {{ room_name }} lüften.
+          target: !input alexa_speakers
+          data:
+            type: announce
