@@ -17,7 +17,7 @@ HA-Bluprints/
 
 ## Übersicht
 
-| Blueprint | Beschreibung | Import |
+| Blueprint | Beschreibung | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Import&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 |---|---|---|
 | [Licht Zeitschaltung (Zeiten per Helfer)](blueprints/schreibtisch-licht-zeitschaltung/) | Schaltet Lichter zu Uhrzeiten ein und aus, die in `input_datetime`-Helfern stehen | [![Öffnet deine Home-Assistant-Instanz und zeigt den Blueprint-Import-Dialog mit diesem Blueprint an.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FCooky1985%2FHA-Bluprints%2Fmain%2Fblueprints%2Fschreibtisch-licht-zeitschaltung%2Fschreibtisch_licht_zeitschaltung.yaml) |
 | [Jalousie Zeitschaltung (Zeiten per Helfer)](blueprints/jalousie-zeitschaltung/) | Öffnet und schließt Jalousien zu Uhrzeiten aus `input_datetime`-Helfern | [![Öffnet deine Home-Assistant-Instanz und zeigt den Blueprint-Import-Dialog mit diesem Blueprint an.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FCooky1985%2FHA-Bluprints%2Fmain%2Fblueprints%2Fjalousie-zeitschaltung%2Fjalousie_zeitschaltung.yaml) |
