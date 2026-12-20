@@ -2,28 +2,19 @@
 
 [![Öffnet deine Home-Assistant-Instanz und zeigt den Blueprint-Import-Dialog mit diesem Blueprint an.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FCooky1985%2FHA-Bluprints%2Fmain%2Fblueprints%2Flueften-raum%2Flueften_raum.yaml)
 
-Erinnert ans Lüften eines einzelnen Raums, wenn die Luftfeuchtigkeit zu hoch und das Fenster zu ist. Erinnert wird nur im eingestellten Zeitfenster, nur wenn jemand zuhause ist und nicht, solange es draußen regnet. Für jeden Raum eine eigene Automatisierung anlegen.
+Erinnert ans Lüften eines einzelnen Raums, wenn die Luftfeuchtigkeit zu hoch und das Fenster zu ist. Erinnert wird nur im eingestellten Zeitfenster, nur wenn jemand zuhause ist und nicht, solange es draußen regnet. Für jeden Raum eine eigene Automation anlegen.
 
 - **Datei:** `lueften_raum.yaml`
 - **Mindestversion Home Assistant:** 2024.10.0
 
 ## Funktionsweise
 
-Geprüft wird bei drei Auslösern:
-
-- Die Luftfeuchtigkeit liegt für die Wartezeit (Standard: 5 Minuten) über der Schwelle.
-- Regelmäßig zur vollen Stunde (Standard: alle 2 Stunden), solange es feucht bleibt. Gezählt wird ab Mitternacht, bei „Alle 2 Stunden“ also 10:00, 12:00, 14:00 Uhr usw.
-- Das Wetter ist nach Regen für die Wartezeit (Standard: 10 Minuten) wieder trocken.
-
-Erinnert wird dann nur, wenn alle Bedingungen erfüllt sind:
-
-- Die Uhrzeit liegt zwischen Beginn und Ende. Genau zur Endzeit wird nicht mehr erinnert.
-- Mindestens eine der gewählten Personen ist zuhause.
-- Die Luftfeuchtigkeit liegt über der Schwelle.
-- Alle gewählten Fensterkontakte melden `off` (geschlossen).
-- Draußen herrscht keine der ausgeschlossenen Wetterlagen.
-
-Zuerst laufen die eigenen Aktionen aus `push_actions`, danach kommt die Ansage „Bitte jetzt … lüften.“ auf den gewählten Echo-Geräten. Ist kein Lautsprecher gewählt, entfällt die Ansage.
+- **Auslöser Feuchtigkeit:** Die Luftfeuchtigkeit liegt für die Wartezeit (Standard: 5 Minuten) über der Schwelle.
+- **Auslöser Wiederholung:** Zur vollen Stunde (Standard: alle 2 Stunden), solange es feucht bleibt. Gezählt wird ab Mitternacht, bei „Alle 2 Stunden“ also 10:00, 12:00, 14:00 Uhr usw.
+- **Auslöser Regenende:** Keine der ausgeschlossenen Wetterlagen herrscht mehr, und das für die Wartezeit (Standard: 10 Minuten).
+- **Bedingungen:** Erinnert wird nur im Zeitfenster (genau zur Endzeit nicht mehr), wenn mindestens eine der gewählten Personen zuhause ist, die Luftfeuchtigkeit über der Schwelle liegt, alle Fensterkontakte `off` (geschlossen) melden und draußen keine der ausgeschlossenen Wetterlagen herrscht.
+- **Benachrichtigung:** Zuerst laufen die Aktionen aus `push_actions`, danach kommt über `notify.alexa_media` die Ansage „Bitte jetzt … lüften.“. Ist kein Lautsprecher gewählt, entfällt die Ansage.
+- Modus `single`.
 
 ## Eingaben
 
@@ -44,7 +35,7 @@ Zuerst laufen die eigenen Aktionen aus `push_actions`, danach kommt die Ansage �
 | `start_time` | Beginn des Zeitfensters | `10:00:00` |
 | `end_time` | Ende des Zeitfensters | `20:00:00` |
 
-„–“ heißt: keine Vorgabe, die Eingabe muss gesetzt werden.
+„–“ heißt: keine Vorgabe, die Eingabe muss beim Anlegen der Automation gesetzt werden.
 
 In den Texten von `push_actions` stehen die Variablen `room_name` und `humidity_sensor` zur Verfügung, z. B. `{{ states(humidity_sensor) }}`.
 
@@ -56,7 +47,7 @@ In den Texten von `push_actions` stehen die Variablen `room_name` und `humidity_
 
 ## Einbinden
 
-**Per Button:** Oben auf den Button klicken (beim ersten Mal fragt My Home Assistant nach der Adresse deiner Instanz), im Dialog auf *Vorschau* und dann auf *Blueprint importieren* klicken. Gespeichert wird er standardmäßig als `Cooky1985/lueften_raum`.
+**Per Button:** Oben auf den Button klicken (beim ersten Mal fragt My Home Assistant nach der Adresse deiner Instanz), im Dialog auf *Vorschau* und dann auf *Blueprint importieren* klicken. Gespeichert wird er standardmäßig als `Cooky1985/lueften_raum.yaml`.
 
 **Ohne Button:** In Home Assistant unter *Einstellungen → Automatisierungen & Szenen → Blueprints* unten rechts auf *Blueprint importieren* gehen, diese Adresse einfügen, auf *Vorschau* und dann auf *Blueprint importieren* klicken:
 
@@ -70,10 +61,12 @@ Danach unter *Einstellungen → Automatisierungen & Szenen → Blueprints* das B
 
 ## Beispiel
 
+Automation, die das Blueprint verwendet (Entitäten sind Platzhalter; bei Import per Button lautet der Pfad `Cooky1985/lueften_raum.yaml`):
+
 ```yaml
 alias: "Lüften: Küche"
 use_blueprint:
-  path: Cooky1985/lueften_raum.yaml
+  path: user/lueften_raum.yaml
   input:
     room_name: Küche
     humidity_sensor: sensor.kueche_luftfeuchtigkeit
