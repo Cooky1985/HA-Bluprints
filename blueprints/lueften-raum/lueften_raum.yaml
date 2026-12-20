@@ -1,16 +1,20 @@
 blueprint:
-  name: Lüftungserinnerung pro Raum (Luftfeuchtigkeit + Wetter)
+  name: Lüftungserinnerung pro Raum (Luftfeuchtigkeit innen/außen)
   description: >
-    Erinnert ans Lüften eines einzelnen Raums, wenn die Luftfeuchtigkeit zu hoch
-    ist und das Fenster zu ist. Es wird nur im eingestellten Zeitfenster erinnert,
-    nur wenn jemand zuhause ist und nicht, solange es draußen regnet. Hört der
-    Regen auf und der Raum ist noch zu feucht, kommt die Erinnerung nach einer
-    Wartezeit nachträglich. Für jeden Raum eine eigene Automation anlegen.
+    Erinnert ans Lüften eines einzelnen Raums, wenn die Luftfeuchtigkeit zu
+    hoch ist und das Fenster zu ist. Es wird nur im eingestellten Zeitfenster
+    erinnert, nur wenn jemand zuhause ist und nur, wenn Lüften den Raum
+    wirklich trockener macht. Dafür wird aus Temperatur und relativer
+    Luftfeuchtigkeit die absolute Luftfeuchtigkeit (g/m³) innen und außen
+    berechnet. Ist die Luft draußen nicht mindestens um den eingestellten
+    Wert trockener als drinnen (z. B. an schwülen Sommertagen), kommt keine
+    Erinnerung. Wird die Außenluft später trockener, kommt sie nachträglich.
+    Für jeden Raum eine eigene Automation anlegen.
   domain: automation
   author: Cooky
   source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/lueften-raum/lueften_raum.yaml
   homeassistant:
-    min_version: 2024.10.0
+    min_version: "2024.10.0"
   input:
     raum:
       name: Raum
@@ -22,23 +26,31 @@ blueprint:
           selector:
             text:
         humidity_sensor:
-          name: Luftfeuchtigkeitssensor
-          description: Sensor für die Luftfeuchtigkeit im Raum.
+          name: Luftfeuchtigkeitssensor (innen)
+          description: Sensor für die relative Luftfeuchtigkeit im Raum.
           selector:
             entity:
               domain: sensor
               device_class: humidity
+        indoor_temp_sensor:
+          name: Temperatursensor (innen)
+          description: Temperatur im Raum, am besten vom selben Gerät wie der Luftfeuchtigkeitssensor.
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
         window_sensors:
           name: Fensterkontakt(e)
           description: >
-            Erinnert wird nur, wenn alle gewählten Kontakte "geschlossen" (aus) melden.
+            Erinnert wird nur, wenn alle gewählten Kontakte "geschlossen"
+            (aus) melden.
           selector:
             entity:
               domain: binary_sensor
               multiple: true
-    anwesenheit_wetter:
-      name: Anwesenheit und Wetter
-      icon: mdi:weather-rainy
+    anwesenheit_aussen:
+      name: Anwesenheit und Außenluft
+      icon: mdi:weather-partly-rainy
       input:
         persons:
           name: Personen
@@ -47,45 +59,39 @@ blueprint:
             entity:
               domain: person
               multiple: true
-        weather_entity:
-          name: Wetter-Entität
-          description: Wetterdaten für draußen, um bei Regen nicht ans Lüften zu erinnern.
+        outdoor_temp_sensor:
+          name: Außentemperatur
+          description: Temperatursensor draußen, z. B. von einer Wetterstation.
           selector:
             entity:
-              domain: weather
-        bad_weather_states:
-          name: Wetterlagen ohne Lüften
-          description: Bei diesen Wetterlagen wird nicht erinnert.
-          default:
-            - rainy
-            - pouring
-            - lightning-rainy
-            - snowy-rainy
-            - hail
+              domain: sensor
+              device_class: temperature
+        outdoor_humidity_sensor:
+          name: Außenluftfeuchtigkeit
+          description: Sensor für die relative Luftfeuchtigkeit draußen.
           selector:
-            select:
-              multiple: true
-              options:
-                - label: Regen
-                  value: rainy
-                - label: Starkregen
-                  value: pouring
-                - label: Gewitter mit Regen
-                  value: lightning-rainy
-                - label: Schneeregen
-                  value: snowy-rainy
-                - label: Hagel
-                  value: hail
-                - label: Gewitter
-                  value: lightning
-                - label: Schnee
-                  value: snowy
-                - label: Nebel
-                  value: fog
-        rain_over_wait:
-          name: Wartezeit nach Regenende
+            entity:
+              domain: sensor
+              device_class: humidity
+        min_ah_diff:
+          name: Mindestunterschied absolute Luftfeuchtigkeit
           description: >
-            So lange muss das Wetter wieder trocken sein, bevor nachträglich erinnert wird.
+            Um so viel g/m³ muss die Luft draußen trockener sein als drinnen,
+            damit Lüften etwas bringt. Mit 0 wird schon bei jedem Gefälle
+            erinnert, mit höheren Werten nur bei deutlichem Unterschied.
+          default: 1.0
+          selector:
+            number:
+              min: 0
+              max: 5
+              step: 0.1
+              unit_of_measurement: g/m³
+              mode: slider
+        outdoor_wait:
+          name: Wartezeit bei trockener werdender Außenluft
+          description: >
+            So lange muss das Gefälle bestehen, bevor nachträglich erinnert
+            wird, wenn es erst später trockener draußen wird.
           default:
             minutes: 10
           selector:
@@ -107,9 +113,10 @@ blueprint:
         push_actions:
           name: Weitere Benachrichtigung (Aktionen)
           description: >
-            Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen
-            room_name (Raumname) und humidity_sensor (Sensor) zur Verfügung, z. B.
-            {{ states(humidity_sensor) }}.
+            Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die
+            Variablen room_name (Raumname), humidity_sensor (Sensor) und
+            ah_diff (Unterschied der absoluten Luftfeuchtigkeit innen minus
+            außen in g/m³) zur Verfügung, z. B. {{ ah_diff | round(1) }}.
           default: []
           selector:
             action:
@@ -120,7 +127,7 @@ blueprint:
       input:
         humidity_threshold:
           name: Schwelle Luftfeuchtigkeit
-          description: Ab diesem Wert wird gelüftet.
+          description: Ab diesem Wert (relativ, innen) wird gelüftet.
           default: 60
           selector:
             number:
@@ -139,18 +146,18 @@ blueprint:
         repeat_hours:
           name: Wiederholung
           description: Wie oft erneut erinnert wird, solange es feucht bleibt.
-          default: /2
+          default: "/2"
           selector:
             select:
               options:
                 - label: Jede Stunde
-                  value: /1
+                  value: "/1"
                 - label: Alle 2 Stunden
-                  value: /2
+                  value: "/2"
                 - label: Alle 3 Stunden
-                  value: /3
+                  value: "/3"
                 - label: Alle 4 Stunden
-                  value: /4
+                  value: "/4"
         start_time:
           name: Beginn
           default: "10:00:00"
@@ -161,12 +168,41 @@ blueprint:
           default: "20:00:00"
           selector:
             time:
+
 mode: single
 max_exceeded: silent
+
+trigger_variables:
+  t_in: !input indoor_temp_sensor
+  h_in: !input humidity_sensor
+  t_out: !input outdoor_temp_sensor
+  h_out: !input outdoor_humidity_sensor
+  min_diff: !input min_ah_diff
+
 variables:
   room_name: !input room_name
   humidity_sensor: !input humidity_sensor
   alexa_speakers: !input alexa_speakers
+  t_in: !input indoor_temp_sensor
+  h_in: !input humidity_sensor
+  t_out: !input outdoor_temp_sensor
+  h_out: !input outdoor_humidity_sensor
+  min_diff: !input min_ah_diff
+  # Absolute Luftfeuchtigkeit (g/m³) = 216,7 * e / T mit Sättigungsdampfdruck nach Magnus.
+  # ah_diff = innen minus außen; ohne gültige Messwerte bleibt es none.
+  ah_diff: >-
+    {% set ti = states(t_in) | float(none) %}
+    {% set hi = states(h_in) | float(none) %}
+    {% set to = states(t_out) | float(none) %}
+    {% set ho = states(h_out) | float(none) %}
+    {% if none in [ti, hi, to, ho] %}
+      {{ none }}
+    {% else %}
+      {% set ai = 216.7 * (hi / 100 * 6.112 * e ** (17.62 * ti / (243.12 + ti))) / (273.15 + ti) %}
+      {% set ao = 216.7 * (ho / 100 * 6.112 * e ** (17.62 * to / (243.12 + to))) / (273.15 + to) %}
+      {{ ai - ao }}
+    {% endif %}
+
 triggers:
   - trigger: numeric_state
     entity_id: !input humidity_sensor
@@ -178,12 +214,22 @@ triggers:
     minutes: 0
     seconds: 0
     id: wiederholung
-  - trigger: state
-    entity_id: !input weather_entity
-    from: !input bad_weather_states
-    not_to: !input bad_weather_states
-    for: !input rain_over_wait
-    id: regen_vorbei
+  - trigger: template
+    value_template: >-
+      {% set ti = states(t_in) | float(none) %}
+      {% set hi = states(h_in) | float(none) %}
+      {% set to = states(t_out) | float(none) %}
+      {% set ho = states(h_out) | float(none) %}
+      {% if none in [ti, hi, to, ho] %}
+        false
+      {% else %}
+        {% set ai = 216.7 * (hi / 100 * 6.112 * e ** (17.62 * ti / (243.12 + ti))) / (273.15 + ti) %}
+        {% set ao = 216.7 * (ho / 100 * 6.112 * e ** (17.62 * to / (243.12 + to))) / (273.15 + to) %}
+        {{ (ai - ao) >= min_diff }}
+      {% endif %}
+    for: !input outdoor_wait
+    id: aussen_trockener
+
 conditions:
   - condition: time
     after: !input start_time
@@ -198,11 +244,10 @@ conditions:
   - condition: state
     entity_id: !input window_sensors
     state: "off"
-  - condition: not
-    conditions:
-      - condition: state
-        entity_id: !input weather_entity
-        state: !input bad_weather_states
+  - alias: Außenluft ist trockener als die Raumluft
+    condition: template
+    value_template: "{{ ah_diff is number and ah_diff >= min_diff }}"
+
 actions:
   - alias: Weitere Benachrichtigung
     sequence: !input push_actions
@@ -214,7 +259,7 @@ actions:
       - action: notify.alexa_media
         continue_on_error: true
         data:
-          message: Bitte jetzt {{ room_name }} lüften.
+          message: "Bitte jetzt {{ room_name }} lüften."
           target: !input alexa_speakers
           data:
             type: announce
