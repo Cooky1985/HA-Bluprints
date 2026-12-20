@@ -1,20 +1,18 @@
 blueprint:
-  name: Advanced Auto-Updater (Cloud-Backup + Geräte + Neustart)
+  name: Advanced Auto-Updater (Cloud-Backup + Geräte + Neustart, manuell startbar)
   description: |-
     Based on Artropos "Advanced Auto-Updater" 5.3.0. Installs updates in a safe sequence, survives HA restarts, retries failed downloads and sends exactly ONE final notification.
-    Version: 6.0.0-local
+    Version: 6.1.0-local
+    ### Changes vs. 6.0.0-local
+    * Manual runs (Run actions / automation.trigger) now behave like the scheduled run: backup, add-ons, HACS, devices, OS, Core, final notification and restart.
     ### Changes vs. 5.3.0
-    * Pre-run backup now uses the Home Assistant automatic backup settings
-      (backup.create_automatic), so it lands in the configured backup
-      locations (e.g. OneDrive). The run waits until the backup manager is
-      idle again and verifies success via the "last successful automatic
-      backup" sensor. If the backup fails the run is aborted (optional).
-    * New: device updates (firmware of Zigbee/Matter/Shelly/UniFi... any update
-      entity with a device that supports install), with an exclude list and
-      its own timeout.
-    * New: optional Home Assistant restart after the whole run (only if at
-      least one update was installed).
+    * Pre-run backup now uses the Home Assistant automatic backup settings (backup.create_automatic), so it lands in the configured backup locations (e.g. OneDrive). The run waits until the backup manager is idle again and verifies success via the "last successful automatic backup" sensor. If the backup fails the run is aborted (optional).
+    * New: device updates (firmware of Zigbee/Matter/Shelly/UniFi... any update entity with a device that supports install), with an exclude list and its own timeout.
+    * New: optional Home Assistant restart after the whole run (only if at least one update was installed).
   domain: automation
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/advanced-auto-updater/advanced_auto_updater.yaml
+  homeassistant:
+    min_version: 2024.10.0
   input:
     run_time:
       name: Scheduled time
@@ -218,17 +216,19 @@ variables:
   create_backup_before_run: !input create_backup_before_run
   abort_on_backup_failure: !input abort_on_backup_failure
   backup_timeout: !input backup_timeout
+  run_trigger: "{% set t = trigger if trigger is defined else {} %} {{ t.get('id') or 'manual' }}"
+  do_install: "{{ run_trigger != 'startup' }}"
 triggers:
-- platform: time
+- trigger: time
   at: !input run_time
   id: scheduled
-- platform: homeassistant
+- trigger: homeassistant
   event: start
   id: startup
 actions:
 - if:
-  - condition: trigger
-    id: scheduled
+  - condition: template
+    value_template: "{{ do_install }}"
   then:
   - action: input_text.set_value
     data:
@@ -453,7 +453,7 @@ actions:
       current_stage: idle
 - if:
   - condition: template
-    value_template: "{{ create_backup_before_run and trigger.id == 'scheduled' }}"
+    value_template: "{{ create_backup_before_run and do_install }}"
   then:
   - action: input_text.set_value
     data:
@@ -539,7 +539,7 @@ actions:
       value: idle
 - if:
   - condition: template
-    value_template: "{{ update_addons and trigger.id == 'scheduled' }}"
+    value_template: "{{ update_addons and do_install }}"
   then:
   - repeat:
       for_each: |-
@@ -582,7 +582,7 @@ actions:
             {% set cur = states(log_entity) %} {% set cur_clean = '' if cur in ['unknown', 'unavailable', 'none', ''] else cur %} {% set icon = '✅' if is_state(repeat.item, 'off') else '❌' %} {% set name = state_attr(repeat.item, 'friendly_name') | default(repeat.item) %} {% set ver = state_attr(repeat.item, 'installed_version') | default('?') %} {% set new_log = cur_clean ~ '\n' ~ icon ~ ' ' ~ name ~ ' (' ~ ver ~ ')' %} {% set maxlen = state_attr(log_entity, 'max') | int(255) %} {{ new_log[-maxlen:] | regex_replace('^\n+', '') }}
 - if:
   - condition: template
-    value_template: "{{ update_hacs and trigger.id == 'scheduled' }}"
+    value_template: "{{ update_hacs and do_install }}"
   then:
   - repeat:
       for_each: |-
@@ -621,7 +621,7 @@ actions:
             {% set cur = states(log_entity) %} {% set cur_clean = '' if cur in ['unknown', 'unavailable', 'none', ''] else cur %} {% set icon = '✅' if is_state(repeat.item, 'off') else '❌' %} {% set name = state_attr(repeat.item, 'friendly_name') | default(repeat.item) %} {% set ver = state_attr(repeat.item, 'installed_version') | default('?') %} {% set new_log = cur_clean ~ '\n' ~ icon ~ ' ' ~ name ~ ' (' ~ ver ~ ')' %} {% set maxlen = state_attr(log_entity, 'max') | int(255) %} {{ new_log[-maxlen:] | regex_replace('^\n+', '') }}
 - if:
   - condition: template
-    value_template: "{{ update_devices and trigger.id == 'scheduled' }}"
+    value_template: "{{ update_devices and do_install }}"
   then:
   - repeat:
       for_each: |-
@@ -660,10 +660,10 @@ actions:
             {% set cur = states(log_entity) %} {% set cur_clean = '' if cur in ['unknown', 'unavailable', 'none', ''] else cur %} {% set icon = '✅' if is_state(repeat.item, 'off') else '❌' %} {% set name = state_attr(repeat.item, 'friendly_name') | default(repeat.item) %} {% set ver = state_attr(repeat.item, 'installed_version') | default('?') %} {% set new_log = cur_clean ~ '\n' ~ icon ~ ' ' ~ name ~ ' (' ~ ver ~ ')' %} {% set maxlen = state_attr(log_entity, 'max') | int(255) %} {{ new_log[-maxlen:] | regex_replace('^\n+', '') }}
 - if:
   - condition: template
-    value_template: "{{ trigger.id == 'scheduled' }}"
+    value_template: "{{ do_install }}"
   then:
   - repeat:
-      count: !input max_retries
+      count: "{{ max_retries | int(3) }}"
       sequence:
       - variables:
           retry_attempt: '{{ repeat.index }}'
@@ -712,7 +712,7 @@ actions:
                   {% set cur = states(log_entity) %} {% set cur_clean = '' if cur in ['unknown', 'unavailable', 'none', ''] else cur %} {% set icon = '✅' if is_state(repeat.item, 'off') else '❌' %} {% set name = state_attr(repeat.item, 'friendly_name') | default(repeat.item) %} {% set ver = state_attr(repeat.item, 'installed_version') | default('?') %} {% set new_log = cur_clean ~ '\n' ~ icon ~ ' ' ~ name ~ ' (' ~ ver ~ ') [R' ~ retry_attempt ~ ']' %} {% set maxlen = state_attr(log_entity, 'max') | int(255) %} {{ new_log[-maxlen:] | regex_replace('^\n+', '') }}
 - if:
   - condition: template
-    value_template: "{{ update_os and trigger.id == 'scheduled' }}"
+    value_template: "{{ update_os and do_install }}"
   - condition: state
     entity_id: update.home_assistant_supervisor_update
     state: 'on'
@@ -746,7 +746,7 @@ actions:
         {% set cur = states(log_entity) %} {% set cur_clean = '' if cur in ['unknown', 'unavailable', 'none', ''] else cur %} {% set icon = '✅' if is_state('update.home_assistant_supervisor_update', 'off') else '❌' %} {% set ver = state_attr('update.home_assistant_supervisor_update', 'installed_version') | default('?') %} {% set new_log = cur_clean ~ '\n' ~ icon ~ ' Supervisor (' ~ ver ~ ')' %} {% set maxlen = state_attr(log_entity, 'max') | int(255) %} {{ new_log[-maxlen:] | regex_replace('^\n+', '') }}
 - if:
   - condition: template
-    value_template: "{{ update_os and trigger.id == 'scheduled' }}"
+    value_template: "{{ update_os and do_install }}"
   - condition: state
     entity_id: update.home_assistant_operating_system_update
     state: 'on'
@@ -795,7 +795,7 @@ actions:
       value: idle
 - if:
   - condition: template
-    value_template: "{{ update_core and trigger.id == 'scheduled' }}"
+    value_template: "{{ update_core and do_install }}"
   - condition: state
     entity_id: update.home_assistant_core_update
     state: 'on'
@@ -851,7 +851,7 @@ actions:
       {% endfor %} {{ ns.items }}
     restart_planned: |-
       {{ restart_after_run
-         and trigger.id == 'scheduled'
+         and do_install
          and (current_selected_updates | count) > (remaining_selected_updates | count) }}
     release_notes_block: |-
       {% set ns = namespace(lines=[]) %} {% for e in current_selected_updates %}
@@ -893,8 +893,7 @@ actions:
           {{ log_text ~ pending_text }}
         {% endif %}
       {% endif %}
-    final_message_full: |-
-      {{ final_message | trim ~ ('\n\n🔄 Home Assistant restarts now.' if restart_planned else '') }}
+    final_message_full: "{{ final_message | trim ~ ('\n\n🔄 Home Assistant restarts now.' if restart_planned else '') }}"
 - if:
   - condition: state
     entity_id: !input notification_sent_helper
@@ -922,8 +921,7 @@ actions:
         - action: notify.send_message
           data:
             entity_id: '{{ repeat.item }}'
-            message: |-
-              {{ (final_title | trim) ~ '\n\n' ~ final_message_full }}
+            message: "{{ (final_title | trim) ~ '\n\n' ~ final_message_full }}"
           continue_on_error: true
   - action: input_boolean.turn_on
     data:
@@ -957,7 +955,7 @@ actions:
 conditions:
 - condition: template
   value_template: |-
-    {% set run_active = is_state(run_active_helper, 'on') %} {% set notif_sent = is_state(notification_sent_helper, 'on') %} {% if trigger.id == 'scheduled' %}
+    {% set run_active = is_state(run_active_helper, 'on') %} {% set notif_sent = is_state(notification_sent_helper, 'on') %} {% if run_trigger == 'scheduled' %}
       {% set day_ok = now().strftime('%a') | lower in allowed_days %}
       {% if not day_ok %}
         false
@@ -998,8 +996,8 @@ conditions:
         {% endfor %}
         {{ ns.pending and not run_active }}
       {% endif %}
-    {% elif trigger.id == 'startup' %}
+    {% elif run_trigger == 'startup' %}
       {{ run_active and not notif_sent }}
     {% else %}
-      false
+      {{ not run_active }}
     {% endif %}

@@ -1,10 +1,15 @@
-# Advanced Auto-Updater (Cloud-Backup + Geräte + Neustart)
+# Advanced Auto-Updater (Cloud-Backup + Geräte + Neustart, manuell startbar)
 
 [![Öffnet deine Home-Assistant-Instanz und zeigt den Blueprint-Import-Dialog mit diesem Blueprint an.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FCooky1985%2FHA-Bluprints%2Fmain%2Fblueprints%2Fadvanced-auto-updater%2Fadvanced_auto_updater.yaml)
 
-Eigene Version (6.0.0-local) des Blueprints „Advanced Auto-Updater“ von Artropos (Basis 5.3.0, [Quelle](https://gist.github.com/Artropos/0b8ada3459b10e4d3bbf259ea71c3ace)). Installiert Updates in sicherer Reihenfolge, übersteht HA-Neustarts, wiederholt fehlgeschlagene Downloads und sendet genau eine Abschlussmeldung.
+Eigene Version (6.1.0-local) des Blueprints „Advanced Auto-Updater“ von Artropos (Basis 5.3.0, [Quelle](https://gist.github.com/Artropos/0b8ada3459b10e4d3bbf259ea71c3ace)). Installiert Updates in sicherer Reihenfolge, übersteht HA-Neustarts, wiederholt fehlgeschlagene Downloads und sendet genau eine Abschlussmeldung.
 
 - **Datei:** `advanced_auto_updater.yaml`
+- **Mindestversion Home Assistant:** 2024.10.0
+
+## Änderungen gegenüber Version 6.0.0
+
+- Von Hand gestartete Läufe (*Aktionen ausführen* oder `automation.trigger`) verhalten sich jetzt wie der geplante Lauf: Backup, Add-ons, HACS, Geräte, OS, Core, Abschlussmeldung und Neustart.
 
 ## Änderungen gegenüber Version 5.3.0
 
@@ -15,6 +20,7 @@ Eigene Version (6.0.0-local) des Blueprints „Advanced Auto-Updater“ von Artr
 ## Funktionsweise
 
 - **Start:** Täglich zur eingestellten Uhrzeit, aber nur an erlaubten Wochentagen, wenn ausgewählte Updates anstehen und gerade kein Lauf aktiv ist. Zusätzlich beim HA-Start, um einen unterbrochenen Lauf (nach einem Core- oder OS-Update) fortzusetzen.
+- **Start von Hand:** Über *Aktionen ausführen* oder `automation.trigger` startet der ganze Lauf sofort, auch an nicht erlaubten Wochentagen.
 - **Aufräumen:** Hängengebliebene Zustände der Helfer werden erkannt und zurückgesetzt.
 - **Backup (optional):** `backup.create_automatic`, danach Warten auf `sensor.backup_backup_manager_state` = `idle` und Prüfung über `sensor.backup_last_successful_automatic_backup`. Ohne bestätigtes Backup wird optional abgebrochen und eine Meldung gesendet.
 - **Updates in fester Reihenfolge:** Add-ons, HACS und Integrationen, Geräte-Firmware, Wiederholungen für fehlgeschlagene Add-ons und HACS, Supervisor, Betriebssystem, Core. Geräte-Updates betreffen nur Update-Entitäten mit Gerät, die Installation unterstützen und nicht ausgeschlossen sind.
