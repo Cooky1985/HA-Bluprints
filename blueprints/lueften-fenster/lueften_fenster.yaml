@@ -147,6 +147,31 @@ blueprint:
           selector:
             text:
               multiple: true
+        browser_wake_on:
+          name: Schalter, die den Tablet-Bildschirm einschalten
+          description: Zum Beispiel der Bildschirm-Schalter eines Tablets mit Browser Mod. Werden vor dem Popup eingeschaltet.
+          default: []
+          selector:
+            entity:
+              domain: switch
+              multiple: true
+        browser_wake_off:
+          name: Schalter, die vor dem Popup ausgeschaltet werden
+          description: Zum Beispiel der Bildschirmschoner-Schalter des Tablets.
+          default: []
+          selector:
+            entity:
+              domain: switch
+              multiple: true
+        browser_id_sensor:
+          name: Sensor mit der verbundenen Browser-ID
+          description: >
+            Das Popup wird erst gezeigt, wenn dieser Sensor die erste Browser-ID
+            meldet (Browser mit Home Assistant verbunden). Leer lassen, um nicht zu warten.
+          default: ""
+          selector:
+            entity:
+              domain: sensor
         tablet_url:
           name: Komplette Adresse für Tablets mit Kiosk-Aktion
           description: >
@@ -184,6 +209,9 @@ variables:
   popup_text_helper: !input popup_text_helper
   popup_path: !input popup_path
   popup_browser_ids: !input popup_browser_ids
+  browser_wake_on: !input browser_wake_on
+  browser_wake_off: !input browser_wake_off
+  browser_id_sensor: !input browser_id_sensor
   tablet_url: !input tablet_url
   tablet_open_action: !input tablet_open_action
   tablet_screen_lights: !input tablet_screen_lights
@@ -253,6 +281,34 @@ actions:
           - condition: template
             value_template: "{{ popup_enabled and popup_path != '' and popup_browser_ids | length > 0 }}"
         then:
+          - if:
+              - condition: template
+                value_template: "{{ browser_wake_on | length > 0 }}"
+            then:
+              - action: switch.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: !input browser_wake_on
+          - if:
+              - condition: template
+                value_template: "{{ browser_wake_off | length > 0 }}"
+            then:
+              - action: switch.turn_off
+                continue_on_error: true
+                target:
+                  entity_id: !input browser_wake_off
+          - if:
+              - condition: template
+                value_template: "{{ browser_id_sensor != '' }}"
+            then:
+              - alias: Warten, bis der Tablet-Browser verbunden ist
+                wait_template: "{{ is_state(browser_id_sensor, popup_browser_ids[0]) }}"
+                timeout:
+                  minutes: 3
+                continue_on_timeout: true
+              - alias: Warten, bis das Dashboard geladen ist
+                delay:
+                  seconds: 10
           - action: browser_mod.popup
             continue_on_error: true
             data:
