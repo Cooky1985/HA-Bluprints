@@ -5,8 +5,9 @@ blueprint:
     an, nach wie vielen Minuten das Fenster wieder geschlossen werden soll.
     Ist das Fenster nach Ablauf der Lüftungsdauer noch offen, kommt eine
     Erinnerung zum Schließen. Wird das Fenster vorher geschlossen, bleibt es
-    still. Gedacht als Ergänzung zum Blueprint "Lüftungserinnerung pro Raum".
-    Für jeden Raum eine eigene Automation anlegen.
+    still. Zusätzlich kann auf Tablets ein Popup mit einem animierten offenen
+    Fenster erscheinen. Gedacht als Ergänzung zum Blueprint
+    "Lüftungserinnerung pro Raum". Für jeden Raum eine eigene Automation anlegen.
   domain: automation
   author: Cooky
   source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/lueften-fenster/lueften_fenster.yaml
@@ -19,7 +20,7 @@ blueprint:
       input:
         room_name:
           name: Raumname
-          description: Wird in den Ansagen verwendet, z. B. "Küche".
+          description: Wird in den Ansagen und im Popup verwendet, z. B. "Küche".
           selector:
             text:
         window_sensors:
@@ -34,8 +35,8 @@ blueprint:
         alexa_speakers:
           name: Alexa-Lautsprecher
           description: >
-            Auf diesen Echo-Geräten wird angesagt (notify.alexa_media).
-            Leer lassen für keine Ansage.
+            Auf allen hier gewählten Echo-Geräten wird gleichzeitig angesagt
+            (notify.alexa_media). Leer lassen für keine Ansage.
           default: []
           selector:
             entity:
@@ -110,6 +111,65 @@ blueprint:
               step: 1
               unit_of_measurement: "%"
               mode: slider
+    tablets:
+      name: Tablet-Popup (optional)
+      icon: mdi:tablet-dashboard
+      collapsed: true
+      input:
+        popup_room_helper:
+          name: Textfeld für den Raumnamen
+          description: >
+            Ein "Text"-Helfer (input_text). Das Popup liest den Raumnamen von dort.
+            Leer lassen, um kein Popup anzuzeigen.
+          default: ""
+          selector:
+            entity:
+              domain: input_text
+        popup_text_helper:
+          name: Textfeld für den Popup-Text
+          description: Ein zweiter "Text"-Helfer (input_text) für die Meldung im Popup.
+          default: ""
+          selector:
+            entity:
+              domain: input_text
+        popup_path:
+          name: Dashboard-Seite mit dem animierten Fenster
+          description: Pfad der Seite, z. B. /dashboard-tablet/fenster?kiosk
+          default: ""
+          selector:
+            text:
+        popup_browser_ids:
+          name: Browser-IDs (Browser Mod)
+          description: >
+            Tablets, auf denen das Popup über Browser Mod erscheint.
+            Eine ID pro Eintrag, z. B. Tablet.
+          default: []
+          selector:
+            text:
+              multiple: true
+        tablet_url:
+          name: Komplette Adresse für Tablets mit Kiosk-Aktion
+          description: >
+            Für Tablets, die per ESPHome-Aktion eine Seite öffnen, z. B.
+            http://192.168.1.10:8123/dashboard-tablet/fenster?kiosk
+            Leer lassen, wenn nicht benötigt.
+          default: ""
+          selector:
+            text:
+        tablet_open_action:
+          name: Aktion zum Öffnen der Adresse
+          description: Name der ESPHome-Aktion, z. B. esphome.ks_tablet_2_open_url
+          default: ""
+          selector:
+            text:
+        tablet_screen_lights:
+          name: Bildschirm-Lichter der Tablets
+          description: Werden vor dem Popup eingeschaltet (z. B. Tablet-Display).
+          default: []
+          selector:
+            entity:
+              domain: light
+              multiple: true
 
 mode: restart
 max_exceeded: silent
@@ -120,6 +180,15 @@ variables:
   alexa_speakers: !input alexa_speakers
   minutes: !input ventilation_minutes
   only_when_humid: !input only_when_humid
+  popup_room_helper: !input popup_room_helper
+  popup_text_helper: !input popup_text_helper
+  popup_path: !input popup_path
+  popup_browser_ids: !input popup_browser_ids
+  tablet_url: !input tablet_url
+  tablet_open_action: !input tablet_open_action
+  tablet_screen_lights: !input tablet_screen_lights
+  minutes_word: "{{ 'Minute' if (minutes | int) == 1 else 'Minuten' }}"
+  popup_enabled: "{{ popup_room_helper != '' and popup_text_helper != '' }}"
 
 triggers:
   - trigger: state
@@ -148,21 +217,71 @@ conditions:
         above: !input humidity_threshold
 
 actions:
-  - alias: Danke sagen und Lüftungsdauer ansagen
+  - alias: Popup-Texte setzen
     if:
       - condition: template
-        value_template: "{{ alexa_speakers | length > 0 }}"
+        value_template: "{{ popup_enabled }}"
     then:
-      - action: notify.alexa_media
-        continue_on_error: true
+      - action: input_text.set_value
+        target:
+          entity_id: !input popup_room_helper
         data:
-          message: >-
-            {{ room_name }}: Danke, dass du das Fenster geöffnet hast.
-            Bitte schließe es in {{ minutes | int }}
-            {{ 'Minute' if (minutes | int) == 1 else 'Minuten' }} wieder.
-          target: !input alexa_speakers
-          data:
-            type: announce
+          value: "{{ room_name }}"
+      - action: input_text.set_value
+        target:
+          entity_id: !input popup_text_helper
+        data:
+          value: "Danke fürs Lüften! Bitte in {{ minutes | int }} {{ minutes_word }} wieder schließen."
+  - alias: Ansage und Popups gleichzeitig starten
+    parallel:
+      - alias: Alexa-Ansage auf allen gewählten Geräten
+        if:
+          - condition: template
+            value_template: "{{ alexa_speakers | length > 0 }}"
+        then:
+          - action: notify.alexa_media
+            continue_on_error: true
+            data:
+              message: >-
+                {{ room_name }}: Danke, dass du das Fenster geöffnet hast.
+                Bitte schließe es in {{ minutes | int }} {{ minutes_word }} wieder.
+              target: !input alexa_speakers
+              data:
+                type: announce
+      - alias: Popup über Browser Mod
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and popup_path != '' and popup_browser_ids | length > 0 }}"
+        then:
+          - action: browser_mod.popup
+            continue_on_error: true
+            data:
+              browser_id: !input popup_browser_ids
+              title: "Fenster offen"
+              size: fullscreen
+              dismissable: true
+              content:
+                type: iframe
+                url: "{{ popup_path }}"
+                aspect_ratio: 60%
+      - alias: Popup per Kiosk-Aktion
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and tablet_url != '' and tablet_open_action != '' }}"
+        then:
+          - if:
+              - condition: template
+                value_template: "{{ tablet_screen_lights | length > 0 }}"
+            then:
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: !input tablet_screen_lights
+          - action: "{{ tablet_open_action }}"
+            continue_on_error: true
+            data:
+              url: "{{ tablet_url }}"
+              hold_mode: false
   - alias: Warten, bis alle Fenster wieder zu sind
     wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
     timeout:
@@ -171,15 +290,41 @@ actions:
   - alias: Zum Schließen erinnern, falls noch offen
     if:
       - condition: template
-        value_template: "{{ not wait.completed and alexa_speakers | length > 0 }}"
+        value_template: "{{ not wait.completed }}"
     then:
-      - action: notify.alexa_media
+      - if:
+          - condition: template
+            value_template: "{{ popup_enabled }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: !input popup_text_helper
+            data:
+              value: "Die {{ minutes | int }} {{ minutes_word }} sind um. Bitte jetzt das Fenster schließen!"
+      - if:
+          - condition: template
+            value_template: "{{ alexa_speakers | length > 0 }}"
+        then:
+          - action: notify.alexa_media
+            continue_on_error: true
+            data:
+              message: >-
+                {{ room_name }}: Die {{ minutes | int }} {{ minutes_word }} sind um.
+                Bitte schließe jetzt das Fenster.
+              target: !input alexa_speakers
+              data:
+                type: announce
+      - alias: Warten, bis das Fenster zu ist (höchstens 30 Minuten)
+        wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
+        timeout:
+          minutes: 30
+        continue_on_timeout: true
+  - alias: Popup auf den Browser-Mod-Tablets schließen
+    if:
+      - condition: template
+        value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
+    then:
+      - action: browser_mod.close_popup
         continue_on_error: true
         data:
-          message: >-
-            {{ room_name }}: Die {{ minutes | int }}
-            {{ 'Minute' if (minutes | int) == 1 else 'Minuten' }} sind um.
-            Bitte schließe jetzt das Fenster.
-          target: !input alexa_speakers
-          data:
-            type: announce
+          browser_id: !input popup_browser_ids
