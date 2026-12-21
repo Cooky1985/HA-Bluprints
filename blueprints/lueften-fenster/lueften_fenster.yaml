@@ -187,6 +187,24 @@ blueprint:
           default: ""
           selector:
             text:
+        tablet_close_action:
+          name: Aktion zum Schließen der Seite
+          description: >
+            Name der ESPHome-Aktion, die die Seite wieder schließt, z. B.
+            esphome.ks_tablet_2_close_url. Ist sie gesetzt, bleibt das Display
+            während des Popups an.
+          default: ""
+          selector:
+            text:
+        popup_active_helper:
+          name: Schalter "Popup aktiv" (optional)
+          description: >
+            Ein "Schalter"-Helfer (input_boolean). Ist er an, kann eine
+            Display-Automation das Tablet in dieser Zeit anlassen.
+          default: ""
+          selector:
+            entity:
+              domain: input_boolean
         tablet_screen_lights:
           name: Bildschirm-Lichter der Tablets
           description: Werden vor dem Popup eingeschaltet (z. B. Tablet-Display).
@@ -212,6 +230,8 @@ variables:
   browser_wake_on: !input browser_wake_on
   browser_wake_off: !input browser_wake_off
   browser_id_sensor: !input browser_id_sensor
+  tablet_close_action: !input tablet_close_action
+  popup_active_helper: !input popup_active_helper
   tablet_url: !input tablet_url
   tablet_open_action: !input tablet_open_action
   tablet_screen_lights: !input tablet_screen_lights
@@ -276,15 +296,33 @@ actions:
               target: !input alexa_speakers
               data:
                 type: announce
-      - alias: Popup schließen, weil jetzt gelüftet wird
-        if:
-          - condition: template
-            value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
-        then:
-          - action: browser_mod.close_popup
-            continue_on_error: true
-            data:
-              browser_id: !input popup_browser_ids
+      - alias: Tablets freigeben, weil jetzt gelüftet wird
+        sequence:
+          - alias: Popup auf Browser-Mod-Tablets schließen
+            if:
+              - condition: template
+                value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
+            then:
+              - action: browser_mod.close_popup
+                continue_on_error: true
+                data:
+                  browser_id: !input popup_browser_ids
+          - alias: Kiosk-Tablet zurücksetzen
+            if:
+              - condition: template
+                value_template: "{{ popup_enabled and tablet_close_action != '' }}"
+            then:
+              - action: "{{ tablet_close_action }}"
+                continue_on_error: true
+          - alias: Tablets wieder freigeben
+            if:
+              - condition: template
+                value_template: "{{ popup_active_helper != '' }}"
+            then:
+              - action: input_boolean.turn_off
+                continue_on_error: true
+                target:
+                  entity_id: "{{ popup_active_helper }}"
   - alias: Warten, bis alle Fenster wieder zu sind
     wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
     timeout:
@@ -310,6 +348,15 @@ actions:
               entity_id: !input popup_text_helper
             data:
               value: "Die {{ minutes | int }} {{ minutes_word }} sind um. Bitte jetzt das Fenster schließen!"
+      - alias: Tablets als belegt markieren
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and popup_active_helper != '' }}"
+        then:
+          - action: input_boolean.turn_on
+            continue_on_error: true
+            target:
+              entity_id: "{{ popup_active_helper }}"
       - alias: Ansage und Popups gleichzeitig
         parallel:
           - alias: Alexa-Ansage auf allen gewählten Geräten
@@ -389,18 +436,36 @@ actions:
                     continue_on_error: true
                     data:
                       url: "{{ tablet_url }}"
-                      hold_mode: false
+                      hold_mode: "{{ tablet_close_action != '' }}"
       - alias: Warten, bis das Fenster zu ist (höchstens 30 Minuten)
         wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
         timeout:
           minutes: 30
         continue_on_timeout: true
-  - alias: Popup schließen, weil das Fenster wieder zu ist
-    if:
-      - condition: template
-        value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
-    then:
-      - action: browser_mod.close_popup
-        continue_on_error: true
-        data:
-          browser_id: !input popup_browser_ids
+  - alias: Tablets freigeben, weil das Fenster wieder zu ist
+    sequence:
+      - alias: Popup auf Browser-Mod-Tablets schließen
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
+        then:
+          - action: browser_mod.close_popup
+            continue_on_error: true
+            data:
+              browser_id: !input popup_browser_ids
+      - alias: Kiosk-Tablet zurücksetzen
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and tablet_close_action != '' }}"
+        then:
+          - action: "{{ tablet_close_action }}"
+            continue_on_error: true
+      - alias: Tablets wieder freigeben
+        if:
+          - condition: template
+            value_template: "{{ popup_active_helper != '' }}"
+        then:
+          - action: input_boolean.turn_off
+            continue_on_error: true
+            target:
+              entity_id: "{{ popup_active_helper }}"
