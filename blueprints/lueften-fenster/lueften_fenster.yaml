@@ -1,0 +1,185 @@
+blueprint:
+  name: "Lüften: Danke und Schließ-Erinnerung (Fenster geöffnet)"
+  description: >
+    Wird in einem Raum ein Fenster geöffnet, bedankt sich Alexa dafür und sagt
+    an, nach wie vielen Minuten das Fenster wieder geschlossen werden soll.
+    Ist das Fenster nach Ablauf der Lüftungsdauer noch offen, kommt eine
+    Erinnerung zum Schließen. Wird das Fenster vorher geschlossen, bleibt es
+    still. Gedacht als Ergänzung zum Blueprint "Lüftungserinnerung pro Raum".
+    Für jeden Raum eine eigene Automation anlegen.
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/lueften-fenster/lueften_fenster.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    raum:
+      name: Raum
+      icon: mdi:home-outline
+      input:
+        room_name:
+          name: Raumname
+          description: Wird in den Ansagen verwendet, z. B. "Küche".
+          selector:
+            text:
+        window_sensors:
+          name: Fensterkontakt(e)
+          description: >
+            Die Ansage kommt, sobald einer dieser Kontakte auf "offen" wechselt.
+            Das Schließen wird erst als erledigt gewertet, wenn alle geschlossen sind.
+          selector:
+            entity:
+              domain: binary_sensor
+              multiple: true
+        alexa_speakers:
+          name: Alexa-Lautsprecher
+          description: >
+            Auf diesen Echo-Geräten wird angesagt (notify.alexa_media).
+            Leer lassen für keine Ansage.
+          default: []
+          selector:
+            entity:
+              domain: media_player
+              multiple: true
+    lueftung:
+      name: Lüftungsdauer
+      icon: mdi:timer-outline
+      input:
+        ventilation_minutes:
+          name: Lüftungsdauer
+          description: Nach so vielen Minuten soll das Fenster wieder zu sein.
+          default: 10
+          selector:
+            number:
+              min: 1
+              max: 60
+              step: 1
+              unit_of_measurement: min
+              mode: slider
+    zeitspanne:
+      name: Zeitspanne und Anwesenheit
+      icon: mdi:clock-outline
+      input:
+        start_time:
+          name: Ansagen ab (Uhrzeit)
+          description: Frühester Zeitpunkt am Tag, zu dem angesagt wird.
+          default: "09:00:00"
+          selector:
+            time:
+        end_time:
+          name: Ansagen bis (Uhrzeit)
+          description: Ab dieser Uhrzeit wird nicht mehr angesagt.
+          default: "20:00:00"
+          selector:
+            time:
+        persons:
+          name: Personen
+          description: Angesagt wird nur, wenn mindestens eine dieser Personen zuhause ist.
+          selector:
+            entity:
+              domain: person
+              multiple: true
+    feuchte:
+      name: Nur bei feuchtem Raum
+      icon: mdi:water-percent
+      input:
+        only_when_humid:
+          name: Nur ansagen, wenn der Raum feucht ist
+          description: >
+            Eingeschaltet wird nur gedankt und erinnert, wenn die Luftfeuchtigkeit
+            im Raum über der Schwelle liegt. So wirst du nicht jedes Mal angesprochen,
+            wenn du aus anderen Gründen ein Fenster öffnest.
+          default: true
+          selector:
+            boolean:
+        humidity_sensor:
+          name: Luftfeuchtigkeitssensor (innen)
+          description: Sensor für die relative Luftfeuchtigkeit im Raum.
+          selector:
+            entity:
+              domain: sensor
+              device_class: humidity
+        humidity_threshold:
+          name: Schwelle Luftfeuchtigkeit
+          description: Ab diesem Wert (relativ, innen) gilt der Raum als feucht.
+          default: 60
+          selector:
+            number:
+              min: 40
+              max: 80
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+
+mode: restart
+max_exceeded: silent
+
+variables:
+  room_name: !input room_name
+  window_sensors: !input window_sensors
+  alexa_speakers: !input alexa_speakers
+  minutes: !input ventilation_minutes
+  only_when_humid: !input only_when_humid
+
+triggers:
+  - trigger: state
+    entity_id: !input window_sensors
+    from: "off"
+    to: "on"
+
+conditions:
+  - condition: time
+    after: !input start_time
+    before: !input end_time
+  - condition: state
+    entity_id: !input persons
+    state: home
+    match: any
+  - alias: Erstes offenes Fenster im Raum
+    condition: template
+    value_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 1 }}"
+  - alias: Raum ist feucht (nur wenn eingeschaltet)
+    condition: or
+    conditions:
+      - condition: template
+        value_template: "{{ not only_when_humid }}"
+      - condition: numeric_state
+        entity_id: !input humidity_sensor
+        above: !input humidity_threshold
+
+actions:
+  - alias: Danke sagen und Lüftungsdauer ansagen
+    if:
+      - condition: template
+        value_template: "{{ alexa_speakers | length > 0 }}"
+    then:
+      - action: notify.alexa_media
+        continue_on_error: true
+        data:
+          message: >-
+            {{ room_name }}: Danke, dass du das Fenster geöffnet hast.
+            Bitte schließe es in {{ minutes | int }}
+            {{ 'Minute' if (minutes | int) == 1 else 'Minuten' }} wieder.
+          target: !input alexa_speakers
+          data:
+            type: announce
+  - alias: Warten, bis alle Fenster wieder zu sind
+    wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
+    timeout:
+      minutes: !input ventilation_minutes
+    continue_on_timeout: true
+  - alias: Zum Schließen erinnern, falls noch offen
+    if:
+      - condition: template
+        value_template: "{{ not wait.completed and alexa_speakers | length > 0 }}"
+    then:
+      - action: notify.alexa_media
+        continue_on_error: true
+        data:
+          message: >-
+            {{ room_name }}: Die {{ minutes | int }}
+            {{ 'Minute' if (minutes | int) == 1 else 'Minuten' }} sind um.
+            Bitte schließe jetzt das Fenster.
+          target: !input alexa_speakers
+          data:
+            type: announce
