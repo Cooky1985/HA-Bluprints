@@ -1,0 +1,140 @@
+blueprint:
+  name: Matter-Bridge - Neue Geräte automatisch aufnehmen
+  description: |-
+    Nimmt neue Geräte automatisch in die Matterbridge auf. Neue Entitäten der gewählten Arten (z. B. Lichter) bekommen das Matter-Label, danach startet die Matterbridge-App neu und stellt sie über Matter bereit. Der Neustart erfolgt auch, wenn du das Label von Hand vergibst oder entfernst. Mehrere Änderungen kurz hintereinander werden zusammengefasst.
+
+    Voraussetzungen: Matterbridge-App mit dem Plugin matterbridge-hass und eingestelltem filterByLabel, dazu die Integration Spook (vergibt das Label).
+  domain: automation
+  author: Cooky
+  source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/matter-bridge-automatisch/matter_bridge_automatisch.yaml
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    matter_label:
+      name: Matter-Label
+      description: Das Label, das im Plugin matterbridge-hass unter filterByLabel eingetragen ist.
+      selector:
+        label:
+    bridge_app:
+      name: Matterbridge-App
+      description: Die App, die nach einer Änderung neu gestartet wird.
+      selector:
+        app:
+    auto_domains:
+      name: Automatisch aufnehmen
+      description: Neue Entitäten dieser Arten bekommen das Label von selbst. Leer lassen, um nur auf von Hand vergebene Labels zu reagieren. Bei Schaltern kommen auch Nebenfunktionen wie Kindersicherungen mit.
+      default:
+        - light
+        - fan
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Lichter
+              value: light
+            - label: Ventilatoren und Luftreiniger
+              value: fan
+            - label: Schalter und Steckdosen
+              value: switch
+            - label: Thermostate und Klimaanlagen
+              value: climate
+            - label: Rollläden und Jalousien
+              value: cover
+            - label: Ventile
+              value: valve
+    excluded_integrations:
+      name: Ausgenommene Integrationen
+      description: Neue Entitäten dieser Integrationen werden nie automatisch aufgenommen (Domain der Integration, z. B. browser_mod).
+      default:
+        - browser_mod
+        - fully_kiosk
+        - group
+      selector:
+        text:
+          multiple: true
+    restart_delay:
+      name: Wartezeit vor dem Neustart (Sekunden)
+      description: So lange darf keine weitere Label-Änderung kommen, bevor die App neu startet.
+      default: 120
+      selector:
+        number:
+          min: 10
+          max: 900
+          step: 10
+          unit_of_measurement: s
+          mode: slider
+    after_actions:
+      name: Aktionen nach dem Neustart
+      description: Optional, z. B. eine Push-Nachricht.
+      default: []
+      selector:
+        action:
+mode: parallel
+max: 50
+variables:
+  matter_label: !input matter_label
+  auto_domains: !input auto_domains
+  excluded_integrations: !input excluded_integrations
+triggers:
+  - trigger: event
+    event_type: entity_registry_updated
+    event_data:
+      action: create
+    id: neu
+  - trigger: event
+    event_type: entity_registry_updated
+    event_data:
+      action: update
+    id: label
+conditions:
+  - condition: or
+    conditions:
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: neu
+          - condition: template
+            value_template: |-
+              {% set entity = trigger.event.data.entity_id %}
+              {% set entry = config_entry_id(entity) %}
+              {% set integration = config_entry_attr(entry, 'domain') if entry else '' %}
+              {{ entity.split('.')[0] in auto_domains and integration not in excluded_integrations }}
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: label
+          - condition: template
+            value_template: |-
+              {% set changes = trigger.event.data.changes | default({}) %}
+              {{ 'labels' in changes and (matter_label in changes['labels']) != (matter_label in labels(trigger.event.data.entity_id)) }}
+actions:
+  - if:
+      - condition: trigger
+        id: neu
+    then:
+      - action: homeassistant.add_label_to_entity
+        data:
+          label_id: "{{ matter_label }}"
+          entity_id: "{{ trigger.event.data.entity_id }}"
+        note: Das neue Label löst diese Automation erneut aus, erst dieser zweite Lauf startet die App neu.
+    else:
+      - event: matter_bridge_neustart_angefordert
+        event_data:
+          label: "{{ matter_label }}"
+        note: Meldet wartenden Läufen, dass dieser neuere Lauf den Neustart übernimmt.
+      - wait_for_trigger:
+          - trigger: event
+            event_type: matter_bridge_neustart_angefordert
+            event_data:
+              label: !input matter_label
+        timeout:
+          seconds: !input restart_delay
+        continue_on_timeout: true
+      - if:
+          - condition: template
+            value_template: "{{ wait.trigger is none }}"
+        then:
+          - action: hassio.app_restart
+            data:
+              app: !input bridge_app
+          - sequence: !input after_actions
