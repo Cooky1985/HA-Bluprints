@@ -117,9 +117,9 @@ blueprint:
       collapsed: true
       input:
         popup_room_helper:
-          name: Textfeld für den Raumnamen
+          name: Textfeld für die Popup-Überschrift
           description: >
-            Ein "Text"-Helfer (input_text). Das Popup liest den Raumnamen von dort.
+            Ein "Text"-Helfer (input_text). Das Popup liest die Überschrift von dort.
             Leer lassen, um kein Popup anzuzeigen.
           default: ""
           selector:
@@ -226,7 +226,7 @@ actions:
         target:
           entity_id: !input popup_room_helper
         data:
-          value: "{{ room_name }}"
+          value: "{{ room_name }}: Fenster offen"
       - action: input_text.set_value
         target:
           entity_id: !input popup_text_helper

@@ -98,3 +98,7 @@ use_blueprint:
 - Pro Raum ein Sensor für Luftfeuchtigkeit und Temperatur sowie Fensterkontakte
 - Außen ein Sensor für Temperatur und Luftfeuchtigkeit, etwa von einer
   Wetterstation
+
+## Tablet-Popup (optional)
+
+Bei jeder Erinnerung kann zusätzlich auf Tablets ein Popup mit einem animierten offenen Fenster erscheinen (Abschnitt "Tablet-Popup" in den Eingaben). Die Ansage kommt gleichzeitig auf allen gewählten Echo-Geräten. Die Dashboard-Seite dafür wird mit dem Blueprint [Fenster geöffnet](../lueften-fenster/) genutzt.

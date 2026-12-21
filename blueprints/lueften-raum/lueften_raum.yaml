@@ -136,6 +136,74 @@ blueprint:
           default: []
           selector:
             action:
+    tablets:
+      name: Tablet-Popup (optional)
+      icon: mdi:tablet-dashboard
+      collapsed: true
+      input:
+        popup_room_helper:
+          name: Textfeld für die Popup-Überschrift
+          description: >
+            Ein "Text"-Helfer (input_text). Das Popup liest die Überschrift von dort.
+            Leer lassen, um kein Popup anzuzeigen.
+          default: ""
+          selector:
+            entity:
+              domain: input_text
+        popup_text_helper:
+          name: Textfeld für den Popup-Text
+          description: Ein zweiter "Text"-Helfer (input_text) für die Meldung im Popup.
+          default: ""
+          selector:
+            entity:
+              domain: input_text
+        popup_path:
+          name: Dashboard-Seite mit dem animierten Fenster
+          description: Pfad der Seite, z. B. /dashboard-tablet/fenster?kiosk
+          default: ""
+          selector:
+            text:
+        popup_browser_ids:
+          name: Browser-IDs (Browser Mod)
+          description: Tablets, auf denen das Popup über Browser Mod erscheint, z. B. Tablet.
+          default: []
+          selector:
+            text:
+              multiple: true
+        popup_seconds:
+          name: Popup schließt sich nach
+          description: Nur für Browser-Mod-Tablets.
+          default: 600
+          selector:
+            number:
+              min: 30
+              max: 3600
+              step: 30
+              unit_of_measurement: s
+              mode: box
+        tablet_url:
+          name: Komplette Adresse für Tablets mit Kiosk-Aktion
+          description: >
+            Für Tablets, die per ESPHome-Aktion eine Seite öffnen, z. B.
+            http://192.168.1.10:8123/dashboard-tablet/fenster?kiosk
+            Leer lassen, wenn nicht benötigt.
+          default: ""
+          selector:
+            text:
+        tablet_open_action:
+          name: Aktion zum Öffnen der Adresse
+          description: Name der ESPHome-Aktion, z. B. esphome.ks_tablet_2_open_url
+          default: ""
+          selector:
+            text:
+        tablet_screen_lights:
+          name: Bildschirm-Lichter der Tablets
+          description: Werden vor dem Popup eingeschaltet.
+          default: []
+          selector:
+            entity:
+              domain: light
+              multiple: true
     einstellungen:
       name: Einstellungen
       icon: mdi:cog
@@ -189,6 +257,15 @@ variables:
   room_name: !input room_name
   humidity_sensor: !input humidity_sensor
   alexa_speakers: !input alexa_speakers
+  popup_room_helper: !input popup_room_helper
+  popup_text_helper: !input popup_text_helper
+  popup_path: !input popup_path
+  popup_browser_ids: !input popup_browser_ids
+  popup_seconds: !input popup_seconds
+  tablet_url: !input tablet_url
+  tablet_open_action: !input tablet_open_action
+  tablet_screen_lights: !input tablet_screen_lights
+  popup_enabled: "{{ popup_room_helper != '' and popup_text_helper != '' }}"
   t_in: !input indoor_temp_sensor
   h_in: !input humidity_sensor
   t_out: !input outdoor_temp_sensor
@@ -256,17 +333,69 @@ conditions:
     value_template: "{{ ah_diff is number and ah_diff >= min_diff }}"
 
 actions:
-  - alias: Weitere Benachrichtigung
-    sequence: !input push_actions
-  - alias: Ansage auf Alexa
+  - alias: Popup-Texte setzen
     if:
       - condition: template
-        value_template: "{{ alexa_speakers | length > 0 }}"
+        value_template: "{{ popup_enabled }}"
     then:
-      - action: notify.alexa_media
-        continue_on_error: true
+      - action: input_text.set_value
+        target:
+          entity_id: !input popup_room_helper
         data:
-          message: "Bitte jetzt {{ room_name }} lüften."
-          target: !input alexa_speakers
-          data:
-            type: announce
+          value: "{{ room_name }}: Bitte lüften"
+      - action: input_text.set_value
+        target:
+          entity_id: !input popup_text_helper
+        data:
+          value: "Die Luft ist feucht, draußen ist es trockener. Bitte jetzt das Fenster öffnen."
+  - alias: Benachrichtigungen gleichzeitig senden
+    parallel:
+      - alias: Weitere Benachrichtigung
+        sequence: !input push_actions
+      - alias: Ansage auf allen gewählten Alexa-Geräten
+        if:
+          - condition: template
+            value_template: "{{ alexa_speakers | length > 0 }}"
+        then:
+          - action: notify.alexa_media
+            continue_on_error: true
+            data:
+              message: "Bitte jetzt {{ room_name }} lüften."
+              target: !input alexa_speakers
+              data:
+                type: announce
+      - alias: Popup über Browser Mod
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and popup_path != '' and popup_browser_ids | length > 0 }}"
+        then:
+          - action: browser_mod.popup
+            continue_on_error: true
+            data:
+              browser_id: !input popup_browser_ids
+              title: "Bitte lüften"
+              size: fullscreen
+              dismissable: true
+              timeout: "{{ (popup_seconds | int) * 1000 }}"
+              content:
+                type: iframe
+                url: "{{ popup_path }}"
+                aspect_ratio: 60%
+      - alias: Popup per Kiosk-Aktion
+        if:
+          - condition: template
+            value_template: "{{ popup_enabled and tablet_url != '' and tablet_open_action != '' }}"
+        then:
+          - if:
+              - condition: template
+                value_template: "{{ tablet_screen_lights | length > 0 }}"
+            then:
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: !input tablet_screen_lights
+          - action: "{{ tablet_open_action }}"
+            continue_on_error: true
+            data:
+              url: "{{ tablet_url }}"
+              hold_mode: false
