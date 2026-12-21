@@ -205,6 +205,15 @@ blueprint:
           selector:
             entity:
               domain: input_boolean
+        tablet_home_button:
+          name: Taste "Zurück zum Dashboard" (optional)
+          description: >
+            Wird nach dem Schließen der Seite gedrückt, damit das Tablet wieder
+            sein normales Dashboard zeigt (z. B. button.schlafzimmer_tablet_2_go_to_dashboard).
+          default: ""
+          selector:
+            entity:
+              domain: button
         tablet_screen_lights:
           name: Bildschirm-Lichter der Tablets
           description: Werden vor dem Popup eingeschaltet (z. B. Tablet-Display).
@@ -232,6 +241,7 @@ variables:
   browser_id_sensor: !input browser_id_sensor
   tablet_close_action: !input tablet_close_action
   popup_active_helper: !input popup_active_helper
+  tablet_home_button: !input tablet_home_button
   tablet_url: !input tablet_url
   tablet_open_action: !input tablet_open_action
   tablet_screen_lights: !input tablet_screen_lights
@@ -314,6 +324,14 @@ actions:
             then:
               - action: "{{ tablet_close_action }}"
                 continue_on_error: true
+              - if:
+                  - condition: template
+                    value_template: "{{ tablet_home_button != '' }}"
+                then:
+                  - action: button.press
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ tablet_home_button }}"
           - alias: Tablets wieder freigeben
             if:
               - condition: template
@@ -460,6 +478,14 @@ actions:
         then:
           - action: "{{ tablet_close_action }}"
             continue_on_error: true
+          - if:
+              - condition: template
+                value_template: "{{ tablet_home_button != '' }}"
+            then:
+              - action: button.press
+                continue_on_error: true
+                target:
+                  entity_id: "{{ tablet_home_button }}"
       - alias: Tablets wieder freigeben
         if:
           - condition: template
