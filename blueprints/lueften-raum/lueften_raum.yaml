@@ -282,6 +282,7 @@ variables:
   room_name: !input room_name
   humidity_sensor: !input humidity_sensor
   alexa_speakers: !input alexa_speakers
+  window_sensors: !input window_sensors
   popup_room_helper: !input popup_room_helper
   popup_text_helper: !input popup_text_helper
   popup_path: !input popup_path
@@ -455,3 +456,21 @@ actions:
             data:
               url: "{{ tablet_url }}"
               hold_mode: false
+  - alias: Popup schließen, sobald gelüftet wird
+    if:
+      - condition: template
+        value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
+    then:
+      - alias: Warten, bis ein Fenster geöffnet wird
+        wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+        timeout:
+          seconds: "{{ popup_seconds | int }}"
+        continue_on_timeout: true
+      - if:
+          - condition: template
+            value_template: "{{ wait.completed }}"
+        then:
+          - action: browser_mod.close_popup
+            continue_on_error: true
+            data:
+              browser_id: !input popup_browser_ids
