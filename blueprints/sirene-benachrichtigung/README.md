@@ -10,6 +10,7 @@ Führt bei jedem neuen Alarm Benachrichtigungs-Aktionen aus. Für Rauch, Einbruc
 ## Funktionsweise
 
 - Ausgelöst wird, wenn ein Melder von `off` auf `on` wechselt oder die Alarmanlage `triggered` erreicht. Jeder neue Alarm gibt eine Nachricht.
+- Die Kühlschranktür meldet erst, wenn sie die Wartezeit durchgehend offen war, und dann einmal.
 - `title` enthält die Art des Alarms (z. B. „Rauchalarm“), `message` den Namen des Melders und die Uhrzeit.
 - Bei Rauch, Einbruch und Wasser laufen die `loud_actions`, sonst die `normal_actions`.
 - Modus `queued` (höchstens 10).
@@ -23,6 +24,9 @@ Führt bei jedem neuen Alarm Benachrichtigungs-Aktionen aus. Für Rauch, Einbruc
 | `water_sensors` | Wasserlecksensoren (an = Wasser) | leer |
 | `tamper_sensors` | Sabotagekontakte, z. B. der Sirene (an = Sabotage) | leer |
 | `contact_sensors` | Weitere Kontakte, z. B. ein Serverschrank (an = geöffnet) | leer |
+| `fridge_sensors` | Türkontakte, die erst nach der Wartezeit melden (an = geöffnet) | leer |
+| `fridge_delay` | So lange muss die Kühlschranktür offen sein, in Sekunden | `30` |
+| `fridge_title` | Titel der Nachricht für die Kühlschranktür | `Kühlschrank offen` |
 | `contact_title` | Titel der Nachricht für die weiteren Kontakte | `Kontakt geöffnet` |
 | `loud_actions` | Zum Beispiel eine laute Push-Nachricht. Verfügbar sind die Variablen title und message | leer |
 | `normal_actions` | Zum Beispiel eine normale Push-Nachricht. Verfügbar sind die Variablen title und message | leer |

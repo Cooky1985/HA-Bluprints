@@ -1,6 +1,6 @@
 blueprint:
   name: 'Sirene: Alarme wiederholen'
-  description: Spielt auf einer Sirene je nach Alarm einen eigenen Ton und wiederholt ihn, solange der Alarm ansteht. Vorrang haben in dieser Reihenfolge Rauch, Einbruch, Wasser und Sabotage.
+  description: Spielt auf einer Sirene je nach Alarm einen eigenen Ton und wiederholt ihn, solange der Alarm ansteht. Vorrang haben in dieser Reihenfolge Rauch, Einbruch, Wasser, Sabotage, Kühlschrank und Türkontakte (z. B. Serverschrank).
   domain: automation
   author: Cooky
   source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/sirene-alarme-wiederholen/sirene_alarme_wiederholen.yaml
@@ -37,6 +37,33 @@ blueprint:
         entity:
           domain: binary_sensor
           multiple: true
+    door_sensors:
+      name: Türkontakte
+      description: Kontakte, die sofort beim Öffnen alarmieren, z. B. ein Serverschrank (an = geöffnet).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    fridge_sensors:
+      name: Kühlschranktür
+      description: Türkontakte, die erst nach der Wartezeit alarmieren (an = geöffnet).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    fridge_delay:
+      name: Wartezeit Kühlschranktür
+      description: So lange muss die Tür offen sein, bevor der Ton kommt.
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 3600
+          step: 5
+          mode: box
+          unit_of_measurement: s
     siren_switch:
       name: Sirene ein/aus
       description: Schalter, der die Sirene startet und stoppt.
@@ -101,6 +128,18 @@ blueprint:
           dauer: 30
           pause: 5
           licht: true
+        kuehlschrank:
+          ton: tone_intermittent
+          laut: low
+          dauer: 5
+          pause: 25
+          licht: false
+        tuer:
+          ton: tone_pulse
+          laut: medium
+          dauer: 5
+          pause: 25
+          licht: true
       selector:
         object:
 mode: restart
@@ -109,6 +148,9 @@ variables:
   rauch: !input smoke_sensors
   wasser: !input water_sensors
   sabotage: !input tamper_sensors
+  tuer: !input door_sensors
+  kuehl: !input fridge_sensors
+  kuehl_wartezeit: !input fridge_delay
   toene: !input toene
 triggers:
   - trigger: state
@@ -127,6 +169,19 @@ triggers:
       - "on"
       - "off"
   - trigger: state
+    entity_id: !input door_sensors
+    to:
+      - "on"
+      - "off"
+  - trigger: state
+    entity_id: !input fridge_sensors
+    to: "on"
+    for:
+      seconds: !input fridge_delay
+  - trigger: state
+    entity_id: !input fridge_sensors
+    to: "off"
+  - trigger: state
     entity_id: !input alarm_panel
     to: triggered
   - trigger: state
@@ -138,14 +193,21 @@ actions:
         - condition: template
           value_template: >-
             {{ is_state(alarm_panel, 'triggered')
-               or (rauch + wasser + sabotage) | select('is_state', 'on') | list | count > 0 }}
+               or (rauch + wasser + sabotage + tuer) | select('is_state', 'on') | list | count > 0
+               or expand(kuehl) | selectattr('state', 'eq', 'on')
+                  | selectattr('last_changed', 'lt', now() - timedelta(seconds=kuehl_wartezeit))
+                  | list | count > 0 }}
       sequence:
         - variables:
             aktiv: >-
               {% if rauch | select('is_state', 'on') | list | count > 0 %}rauch
               {%- elif is_state(alarm_panel, 'triggered') %}einbruch
               {%- elif wasser | select('is_state', 'on') | list | count > 0 %}wasser
-              {%- else %}sabotage
+              {%- elif sabotage | select('is_state', 'on') | list | count > 0 %}sabotage
+              {%- elif expand(kuehl) | selectattr('state', 'eq', 'on')
+                  | selectattr('last_changed', 'lt', now() - timedelta(seconds=kuehl_wartezeit))
+                  | list | count > 0 %}kuehlschrank
+              {%- else %}tuer
               {%- endif %}
         - action: switch.turn_off
           target:

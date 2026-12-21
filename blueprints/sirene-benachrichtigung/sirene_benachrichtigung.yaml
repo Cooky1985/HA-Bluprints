@@ -51,6 +51,31 @@ blueprint:
       default: Kontakt geöffnet
       selector:
         text:
+    fridge_sensors:
+      name: Kühlschranktür
+      description: Türkontakte, die erst nach der Wartezeit melden (an = geöffnet).
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    fridge_delay:
+      name: Wartezeit Kühlschranktür
+      description: So lange muss die Tür offen sein, bevor die Nachricht kommt.
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 3600
+          step: 5
+          mode: box
+          unit_of_measurement: s
+    fridge_title:
+      name: Titel für die Kühlschranktür
+      description: Titel der Nachricht für die Kühlschranktür.
+      default: Kühlschrank offen
+      selector:
+        text:
     loud_actions:
       name: Aktionen bei Rauch, Einbruch und Wasser
       description: Zum Beispiel eine laute Push-Nachricht. Verfügbar sind die Variablen title und message.
@@ -95,6 +120,12 @@ triggers:
     from: "off"
     to: "on"
     id: !input contact_title
+  - trigger: state
+    entity_id: !input fridge_sensors
+    to: "on"
+    for:
+      seconds: !input fridge_delay
+    id: !input fridge_title
 actions:
   - if:
       - condition: trigger
