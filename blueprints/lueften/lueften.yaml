@@ -278,6 +278,16 @@ blueprint:
           selector:
             entity:
               domain: button
+        popup_timer_helper:
+          name: Timer für den Countdown im Popup (optional)
+          description: >
+            Ein "Timer"-Helfer. Er startet, wenn ein Fenster geöffnet wird
+            (Dauer = Lüftungsdauer), und endet beim Schließen. Das Popup kann
+            den Countdown anzeigen. Leer lassen für keinen Countdown.
+          default: ""
+          selector:
+            entity:
+              domain: timer
         tablet_screen_lights:
           name: Bildschirm-Lichter der Tablets
           description: Werden vor dem Popup eingeschaltet.
@@ -351,6 +361,7 @@ variables:
   tablet_close_action: !input tablet_close_action
   popup_active_helper: !input popup_active_helper
   tablet_home_button: !input tablet_home_button
+  popup_timer_helper: !input popup_timer_helper
   tablet_url: !input tablet_url
   tablet_open_action: !input tablet_open_action
   tablet_screen_lights: !input tablet_screen_lights
@@ -479,7 +490,27 @@ actions:
                   entity_id: !input popup_text_helper
                 data:
                   value: "Danke fürs Lüften! Bitte in {{ minutes | int }} {{ minutes_word }} wieder schließen."
-          - alias: Danke sagen und Bitte-lüften-Popup schließen
+          - alias: Countdown-Timer starten
+            if:
+              - condition: template
+                value_template: "{{ popup_timer_helper != '' }}"
+            then:
+              - action: timer.start
+                continue_on_error: true
+                target:
+                  entity_id: "{{ popup_timer_helper }}"
+                data:
+                  duration: "{{ (minutes | int) * 60 }}"
+          - alias: Tablets als belegt markieren
+            if:
+              - condition: template
+                value_template: "{{ popup_enabled and popup_active_helper != '' }}"
+            then:
+              - action: input_boolean.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ popup_active_helper }}"
+          - alias: Danke sagen und Popup mit Countdown zeigen
             parallel:
               - alias: Alexa-Ansage auf allen gewählten Geräten
                 if:
@@ -495,41 +526,71 @@ actions:
                       target: !input alexa_speakers
                       data:
                         type: announce
-              - alias: Tablets freigeben, weil jetzt gelüftet wird
-                sequence:
-                  - alias: Popup auf Browser-Mod-Tablets schließen
-                    if:
-                      - condition: template
-                        value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
-                    then:
-                      - action: browser_mod.close_popup
-                        continue_on_error: true
-                        data:
-                          browser_id: !input popup_browser_ids
-                  - alias: Kiosk-Tablet zurücksetzen
-                    if:
-                      - condition: template
-                        value_template: "{{ popup_enabled and tablet_close_action != '' }}"
-                    then:
-                      - action: "{{ tablet_close_action }}"
-                        continue_on_error: true
-                      - if:
+                  - sequence:
+                      - alias: Popup über Browser Mod
+                        if:
                           - condition: template
-                            value_template: "{{ tablet_home_button != '' }}"
+                            value_template: "{{ popup_enabled and popup_path != '' and popup_browser_ids | length > 0 }}"
                         then:
-                          - action: button.press
+                          - if:
+                              - condition: template
+                                value_template: "{{ browser_wake_on | length > 0 }}"
+                            then:
+                              - action: switch.turn_on
+                                continue_on_error: true
+                                target:
+                                  entity_id: !input browser_wake_on
+                          - if:
+                              - condition: template
+                                value_template: "{{ browser_wake_off | length > 0 }}"
+                            then:
+                              - action: switch.turn_off
+                                continue_on_error: true
+                                target:
+                                  entity_id: !input browser_wake_off
+                          - if:
+                              - condition: template
+                                value_template: "{{ browser_id_sensor != '' }}"
+                            then:
+                              - alias: Warten, bis der Tablet-Browser verbunden ist
+                                wait_template: "{{ is_state(browser_id_sensor, popup_browser_ids[0]) }}"
+                                timeout:
+                                  minutes: 3
+                                continue_on_timeout: true
+                              - alias: Warten, bis das Dashboard geladen ist
+                                delay:
+                                  seconds: 10
+                          - action: browser_mod.popup
                             continue_on_error: true
-                            target:
-                              entity_id: "{{ tablet_home_button }}"
-                  - alias: Tablets wieder freigeben
-                    if:
-                      - condition: template
-                        value_template: "{{ popup_active_helper != '' }}"
-                    then:
-                      - action: input_boolean.turn_off
-                        continue_on_error: true
-                        target:
-                          entity_id: "{{ popup_active_helper }}"
+                            data:
+                              browser_id: !input popup_browser_ids
+                              title: "Fenster offen"
+                              size: fullscreen
+                              dismissable: true
+                              timeout: "{{ (minutes | int) * 60000 }}"
+                              content:
+                                type: iframe
+                                url: "{{ popup_path }}"
+                                aspect_ratio: 60%
+                  - sequence:
+                      - alias: Tablet aufwecken (Kiosk-Aktion)
+                        if:
+                          - condition: template
+                            value_template: "{{ popup_enabled and tablet_url != '' and tablet_open_action != '' }}"
+                        then:
+                          - if:
+                              - condition: template
+                                value_template: "{{ tablet_screen_lights | length > 0 }}"
+                            then:
+                              - action: light.turn_on
+                                continue_on_error: true
+                                target:
+                                  entity_id: !input tablet_screen_lights
+                          - action: "{{ tablet_open_action }}"
+                            continue_on_error: true
+                            data:
+                              url: "{{ tablet_url }}"
+                              hold_mode: "{{ tablet_close_action != '' }}"
           - alias: Warten, bis alle Fenster wieder zu sind
             wait_template: "{{ expand(window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
             timeout:
@@ -651,6 +712,15 @@ actions:
                 continue_on_timeout: true
           - alias: Tablets freigeben, weil das Fenster wieder zu ist
             sequence:
+              - alias: Countdown-Timer beenden
+                if:
+                  - condition: template
+                    value_template: "{{ popup_timer_helper != '' }}"
+                then:
+                  - action: timer.cancel
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ popup_timer_helper }}"
               - alias: Popup auf Browser-Mod-Tablets schließen
                 if:
                   - condition: template

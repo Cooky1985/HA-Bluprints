@@ -7,7 +7,7 @@ Alles rund ums Lüften eines Raums in einem Blueprint (ersetzt die früheren Blu
 ## Ablauf
 
 1. **Erinnerung**: Ist die relative Luftfeuchtigkeit im Raum über der Schwelle, sind alle Fenster zu und ist die Luft draußen (absolute Luftfeuchtigkeit in g/m³, aus Temperatur und relativer Feuchte berechnet) mindestens um den Mindestunterschied trockener, kommt eine Ansage auf den gewählten Alexa-Geräten (gleichzeitig), optional Push-Nachrichten und ein Tablet-Popup mit animiertem offenem Fenster.
-2. **Danke**: Wird ein Fenster geöffnet, bedankt sich Alexa, sagt die Lüftungsdauer an (Standard 10 Minuten) und das Erinnerungs-Popup wird geschlossen.
+2. **Danke**: Wird ein Fenster geöffnet, bedankt sich Alexa, sagt die Lüftungsdauer an (Standard 10 Minuten) und das Tablet-Popup zeigt "Fenster offen" mit einem Countdown (Timer-Helfer) bis zum Schließen.
 3. **Schließ-Erinnerung**: Ist das Fenster nach der Lüftungsdauer noch offen, kommt eine Ansage und das Popup erscheint erneut. Beim Schließen wird alles wieder freigegeben.
 
 Alles nur im eingestellten Zeitfenster (Standard 9–20 Uhr) und nur, wenn mindestens eine der gewählten Personen zuhause ist.
@@ -19,7 +19,7 @@ Alles nur im eingestellten Zeitfenster (Standard 9–20 Uhr) und nur, wenn minde
 - **Danke und Schließ-Erinnerung**: Lüftungsdauer, "nur bei feuchtem Raum danken"
 - **Anwesenheit und Außenluft**: Personen, Außentemperatur, Außenluftfeuchtigkeit, Mindestunterschied, Wartezeit
 - **Benachrichtigung**: Alexa-Lautsprecher, weitere Aktionen (z. B. Push)
-- **Tablet-Popup (optional)**: Textfelder (`input_text`), Dashboard-Seite, Browser-Mod-Tablets, Kiosk-Tablets (ESPHome-Aktionen), Display-Schalter, Taste "Zurück zum Dashboard"
+- **Tablet-Popup (optional)**: Textfelder (`input_text`), Dashboard-Seite, Browser-Mod-Tablets, Kiosk-Tablets (ESPHome-Aktionen), Display-Schalter, Taste "Zurück zum Dashboard", Timer-Helfer für den Countdown
 - **Einstellungen**: Schwelle, Wartezeit, Wiederholung
 
 ## Hinweise
