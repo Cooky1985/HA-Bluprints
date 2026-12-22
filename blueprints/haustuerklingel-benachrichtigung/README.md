@@ -10,7 +10,7 @@ Führt beim Klingeln an der Haustür eigene Aktionen aus (z. B. eine Push-Nachri
 ## Funktionsweise
 
 - Ausgelöst wird, wenn die Klingel-Entität ein neues Ereignis meldet. Kommt die Klingel nur aus `unavailable` zurück, passiert nichts.
-- Zuerst laufen die Aktionen aus `push_actions`, danach kommt die Ansage über `notify.alexa_media`. Ist kein Lautsprecher gewählt, entfällt die Ansage.
+- Zuerst laufen die Aktionen aus `push_actions`, danach kommt die Ansage über `notify.send_message`. Ist kein Lautsprecher gewählt, entfällt die Ansage.
 - Modus `single`.
 
 ## Eingaben
@@ -20,7 +20,7 @@ Führt beim Klingeln an der Haustür eigene Aktionen aus (z. B. eine Push-Nachri
 | `doorbell` | Ereignis-Entität der Klingel (Domain event), die nur das Klingeln meldet | – |
 | `camera` | Kamera an der Tür, steht in den Aktionen als Variable camera zur Verfügung | – |
 | `push_actions` | Zum Beispiel eine Push-Nachricht aufs Handy. In Texten stehen die Variablen title, message und camera zur Verfügung | leer |
-| `alexa_speakers` | Echo-Geräte für die Ansage (notify.alexa_media). Leer lassen für keine Ansage | leer |
+| `alexa_speakers` | Durchsagen-Entitäten (`notify`) der Echo-Geräte aus der Integration Alexa Devices. Leer lassen für keine Ansage | leer |
 | `title` | Titel der Nachricht | `Es klingelt an der Haustür` |
 | `message` | Text der Nachricht | `Jemand steht vor der Haustür.` |
 | `announcement` | Text der Alexa-Ansage | `Es klingelt an der Haustür.` |
@@ -29,7 +29,7 @@ Führt beim Klingeln an der Haustür eigene Aktionen aus (z. B. eine Push-Nachri
 
 ## Voraussetzungen
 
-Eine Klingel mit `event`-Entität (z. B. Ring) und eine Kamera. Für die Ansage die Integration *Alexa Media Player*. Das Beispiel nutzt die Companion-App für Android.
+Eine Klingel mit `event`-Entität (z. B. Ring) und eine Kamera. Für die Ansage die offizielle Integration *Alexa Devices*. Das Beispiel nutzt die Companion-App für Android.
 
 ## Einbinden
 
@@ -57,7 +57,7 @@ use_blueprint:
     doorbell: event.haustuer_klingeln
     camera: camera.haustuer
     alexa_speakers:
-      - media_player.kueche
+      - notify.kueche_durchsagen
     push_actions:
       - action: notify.mobile_app_mein_handy
         continue_on_error: true

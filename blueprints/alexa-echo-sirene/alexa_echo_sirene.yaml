@@ -15,16 +15,24 @@ blueprint:
           domain: alarm_control_panel
     speaker:
       name: Echo-Gerät
-      description: Echo, das als Sirene dient.
+      description: Echo aus der Integration Alexa Devices, das als Sirene dient.
       selector:
         entity:
-          domain: media_player
+          filter:
+            - integration: alexa_devices
+              domain: media_player
     sound:
       name: Ton
-      description: Name des Alexa-Sounds.
-      default: amzn_sfx_scifi_alarm_03
+      description: Name des Alexa-Sounds. Möglich sind die Töne der Aktion alexa_devices.send_sound.
+      default: amzn_sfx_scifi_alarm_04
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - amzn_sfx_scifi_alarm_04
+            - amzn_sfx_scifi_alarm_01
+            - air_horn_03
+            - buzzers_pistols_01
     volume:
       name: Lautstärke
       description: Lautstärke beim Alarm (1 = voll).
@@ -44,6 +52,7 @@ blueprint:
         duration:
 mode: restart
 variables:
+  speaker: !input speaker
   szene: "{{ 'vorher_' ~ this.entity_id.split('.')[1] }}"
 triggers:
   - trigger: state
@@ -60,12 +69,10 @@ actions:
       entity_id: !input speaker
     data:
       volume_level: !input volume
-  - action: media_player.play_media
-    target:
-      entity_id: !input speaker
+  - action: alexa_devices.send_sound
     data:
-      media_content_id: !input sound
-      media_content_type: sound
+      device_id: "{{ device_id(speaker) }}"
+      sound: !input sound
   - wait_for_trigger:
       - trigger: state
         entity_id: !input alarm_panel

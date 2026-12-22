@@ -19,8 +19,8 @@ Spielt bei einem Alarm einen Sirenenton in voller Lautstärke auf einem Echo ab 
 | Eingabe | Bedeutung | Standard |
 |---|---|---|
 | `alarm_panel` | Alarmanlage, z. B. Alarmo | – |
-| `speaker` | Echo, das als Sirene dient | – |
-| `sound` | Name des Alexa-Sounds | `amzn_sfx_scifi_alarm_03` |
+| `speaker` | Echo (`media_player`) aus der Integration Alexa Devices, das als Sirene dient | – |
+| `sound` | Name des Alexa-Sounds, möglich sind die Töne der Aktion `alexa_devices.send_sound` | `amzn_sfx_scifi_alarm_04` |
 | `volume` | Lautstärke beim Alarm (1 = voll) | `1` |
 | `max_duration` | Spätestens nach dieser Zeit wird beendet | 10 Minuten |
 
@@ -28,7 +28,7 @@ Spielt bei einem Alarm einen Sirenenton in voller Lautstärke auf einem Echo ab 
 
 ## Voraussetzungen
 
-Eine Alarmanlage in Home Assistant (z. B. *Alarmo*) und die Integration *Alexa Media Player*. Das Blueprint ersetzt keine echte Alarmsirene.
+Eine Alarmanlage in Home Assistant (z. B. *Alarmo*) und die offizielle Integration *Alexa Devices*. Das Blueprint ersetzt keine echte Alarmsirene.
 
 ## Einbinden
 

@@ -27,11 +27,13 @@ blueprint:
         action:
     alexa_speakers:
       name: Alexa-Lautsprecher
-      description: Echo-Geräte für die Ansage (notify.alexa_media). Leer lassen für keine Ansage.
+      description: Durchsagen-Entitäten (notify) der Echo-Geräte aus der Integration Alexa Devices. Leer lassen für keine Ansage.
       default: []
       selector:
         entity:
-          domain: media_player
+          filter:
+            - integration: alexa_devices
+              domain: notify
           multiple: true
     title:
       name: Titel
@@ -72,10 +74,9 @@ actions:
       - condition: template
         value_template: "{{ alexa_speakers | length > 0 }}"
     then:
-      - action: notify.alexa_media
+      - action: notify.send_message
         continue_on_error: true
+        target:
+          entity_id: "{{ alexa_speakers }}"
         data:
           message: !input announcement
-          target: !input alexa_speakers
-          data:
-            type: announce

@@ -26,4 +26,4 @@ Alles nur im eingestellten Zeitfenster (Standard 9–20 Uhr) und nur, wenn minde
 
 - Modus `restart`: Öffnet sich während der Erinnerung ein Fenster, wird die Erinnerung beendet und der Danke-Ablauf übernimmt.
 - Eine neue Erinnerung wird nicht ausgelöst, solange dieselbe Automation noch läuft.
-- Voraussetzungen: Alexa Media Player (`notify.alexa_media`), für das Popup Browser Mod und/oder ein Tablet mit ESPHome-Aktionen, dazu ein Dashboard mit der Fenster-Seite.
+- Voraussetzungen: die offizielle Integration *Alexa Devices* (als Lautsprecher die Durchsagen-Entitäten `notify.…` wählen), für das Popup Browser Mod und/oder ein Tablet mit ESPHome-Aktionen, dazu ein Dashboard mit der Fenster-Seite.
