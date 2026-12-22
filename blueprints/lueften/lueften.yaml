@@ -482,12 +482,12 @@ actions:
             then:
               - action: input_text.set_value
                 target:
-                  entity_id: !input popup_room_helper
+                  entity_id: "{{ popup_room_helper }}"
                 data:
                   value: "{{ room_name }}: Fenster offen"
               - action: input_text.set_value
                 target:
-                  entity_id: !input popup_text_helper
+                  entity_id: "{{ popup_text_helper }}"
                 data:
                   value: "Danke fürs Lüften! Bitte in {{ minutes | int }} {{ minutes_word }} wieder schließen."
           - alias: Countdown-Timer starten
@@ -608,12 +608,12 @@ actions:
                 then:
                   - action: input_text.set_value
                     target:
-                      entity_id: !input popup_room_helper
+                      entity_id: "{{ popup_room_helper }}"
                     data:
                       value: "{{ room_name }}: Fenster schließen"
                   - action: input_text.set_value
                     target:
-                      entity_id: !input popup_text_helper
+                      entity_id: "{{ popup_text_helper }}"
                     data:
                       value: "Die {{ minutes | int }} {{ minutes_word }} sind um. Bitte jetzt das Fenster schließen!"
               - alias: Tablets als belegt markieren
@@ -762,12 +762,12 @@ actions:
         then:
           - action: input_text.set_value
             target:
-              entity_id: !input popup_room_helper
+              entity_id: "{{ popup_room_helper }}"
             data:
               value: "{{ room_name }}: Bitte lüften"
           - action: input_text.set_value
             target:
-              entity_id: !input popup_text_helper
+              entity_id: "{{ popup_text_helper }}"
             data:
               value: "Die Luft ist feucht, draußen ist es trockener. Bitte jetzt das Fenster öffnen."
       - alias: Tablets als belegt markieren
