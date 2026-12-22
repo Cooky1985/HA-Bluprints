@@ -146,6 +146,14 @@ blueprint:
       name: Benachrichtigung
       icon: mdi:bell-ring
       input:
+        notifications_enabled:
+          name: Ansagen und Benachrichtigungen verwenden
+          description: >
+            Hauptschalter für Alexa-Ansagen und weitere Benachrichtigungen.
+            Ausgeschaltet gibt es nur das (optionale) Tablet-Popup.
+          default: true
+          selector:
+            boolean:
         alexa_speakers:
           name: Alexa-Lautsprecher
           description: >
@@ -171,6 +179,14 @@ blueprint:
       icon: mdi:tablet-dashboard
       collapsed: true
       input:
+        popup_enabled_switch:
+          name: Tablet-Popup verwenden
+          description: >
+            Hauptschalter für alles Tablet-Bezogene. Ausgeschaltet (Standard)
+            werden die folgenden Felder ignoriert und kein Popup gezeigt.
+          default: false
+          selector:
+            boolean:
         popup_room_helper:
           name: Textfeld für die Popup-Überschrift
           description: >
@@ -368,7 +384,9 @@ variables:
   minutes: !input ventilation_minutes
   only_when_humid: !input only_when_humid
   minutes_word: "{{ 'Minute' if (minutes | int) == 1 else 'Minuten' }}"
-  popup_enabled: "{{ popup_room_helper != '' and popup_text_helper != '' }}"
+  popup_enabled_switch: !input popup_enabled_switch
+  notifications_enabled: !input notifications_enabled
+  popup_enabled: "{{ popup_enabled_switch and popup_room_helper != '' and popup_text_helper != '' }}"
   t_in: !input indoor_temp_sensor
   h_in: !input humidity_sensor
   t_out: !input outdoor_temp_sensor
@@ -515,7 +533,7 @@ actions:
               - alias: Alexa-Ansage auf allen gewählten Geräten
                 if:
                   - condition: template
-                    value_template: "{{ alexa_speakers | length > 0 }}"
+                    value_template: "{{ notifications_enabled and alexa_speakers | length > 0 }}"
                 then:
                   - action: notify.alexa_media
                     continue_on_error: true
@@ -630,7 +648,7 @@ actions:
                   - alias: Alexa-Ansage auf allen gewählten Geräten
                     if:
                       - condition: template
-                        value_template: "{{ alexa_speakers | length > 0 }}"
+                        value_template: "{{ notifications_enabled and alexa_speakers | length > 0 }}"
                     then:
                       - action: notify.alexa_media
                         continue_on_error: true
@@ -782,11 +800,14 @@ actions:
       - alias: Benachrichtigungen gleichzeitig senden
         parallel:
           - alias: Weitere Benachrichtigung
-            sequence: !input push_actions
+            if:
+              - condition: template
+                value_template: "{{ notifications_enabled }}"
+            then: !input push_actions
           - alias: Ansage auf allen gewählten Alexa-Geräten
             if:
               - condition: template
-                value_template: "{{ alexa_speakers | length > 0 }}"
+                value_template: "{{ notifications_enabled and alexa_speakers | length > 0 }}"
             then:
               - action: notify.alexa_media
                 continue_on_error: true

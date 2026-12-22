@@ -18,8 +18,8 @@ Alles nur im eingestellten Zeitfenster (Standard 9–20 Uhr) und nur, wenn minde
 - **Zeitspanne**: von/bis
 - **Danke und Schließ-Erinnerung**: Lüftungsdauer, "nur bei feuchtem Raum danken"
 - **Anwesenheit und Außenluft**: Personen, Außentemperatur, Außenluftfeuchtigkeit, Mindestunterschied, Wartezeit
-- **Benachrichtigung**: Alexa-Lautsprecher, weitere Aktionen (z. B. Push)
-- **Tablet-Popup (optional)**: Textfelder (`input_text`), Dashboard-Seite, Browser-Mod-Tablets, Kiosk-Tablets (ESPHome-Aktionen), Display-Schalter, Taste "Zurück zum Dashboard", Timer-Helfer für den Countdown
+- **Benachrichtigung (Hauptschalter, Standard an)**: Alexa-Lautsprecher, weitere Aktionen (z. B. Push)
+- **Tablet-Popup (optional, Hauptschalter "Tablet-Popup verwenden")**: Textfelder (`input_text`), Dashboard-Seite, Browser-Mod-Tablets, Kiosk-Tablets (ESPHome-Aktionen), Display-Schalter, Taste "Zurück zum Dashboard", Timer-Helfer für den Countdown
 - **Einstellungen**: Schwelle, Wartezeit, Wiederholung
 
 ## Hinweise
