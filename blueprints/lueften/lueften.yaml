@@ -541,7 +541,7 @@ actions:
                       message: >-
                         {{ room_name }}: Danke, dass du das Fenster geöffnet hast.
                         Bitte schließe es in {{ minutes | int }} {{ minutes_word }} wieder.
-                      target: !input alexa_speakers
+                      target: "{{ alexa_speakers }}"
                       data:
                         type: announce
               - sequence:
@@ -557,7 +557,7 @@ actions:
                           - action: switch.turn_on
                             continue_on_error: true
                             target:
-                              entity_id: !input browser_wake_on
+                              entity_id: "{{ browser_wake_on }}"
                       - if:
                           - condition: template
                             value_template: "{{ browser_wake_off | length > 0 }}"
@@ -565,7 +565,7 @@ actions:
                           - action: switch.turn_off
                             continue_on_error: true
                             target:
-                              entity_id: !input browser_wake_off
+                              entity_id: "{{ browser_wake_off }}"
                       - if:
                           - condition: template
                             value_template: "{{ browser_id_sensor != '' }}"
@@ -581,7 +581,7 @@ actions:
                       - action: browser_mod.popup
                         continue_on_error: true
                         data:
-                          browser_id: !input popup_browser_ids
+                          browser_id: "{{ popup_browser_ids }}"
                           title: "Fenster offen"
                           size: fullscreen
                           dismissable: true
@@ -603,7 +603,7 @@ actions:
                           - action: light.turn_on
                             continue_on_error: true
                             target:
-                              entity_id: !input tablet_screen_lights
+                              entity_id: "{{ tablet_screen_lights }}"
                       - action: "{{ tablet_open_action }}"
                         continue_on_error: true
                         data:
@@ -656,7 +656,7 @@ actions:
                           message: >-
                             {{ room_name }}: Die {{ minutes | int }} {{ minutes_word }} sind um.
                             Bitte schließe jetzt das Fenster.
-                          target: !input alexa_speakers
+                          target: "{{ alexa_speakers }}"
                           data:
                             type: announce
                   - sequence:
@@ -672,7 +672,7 @@ actions:
                               - action: switch.turn_on
                                 continue_on_error: true
                                 target:
-                                  entity_id: !input browser_wake_on
+                                  entity_id: "{{ browser_wake_on }}"
                           - if:
                               - condition: template
                                 value_template: "{{ browser_wake_off | length > 0 }}"
@@ -680,7 +680,7 @@ actions:
                               - action: switch.turn_off
                                 continue_on_error: true
                                 target:
-                                  entity_id: !input browser_wake_off
+                                  entity_id: "{{ browser_wake_off }}"
                           - if:
                               - condition: template
                                 value_template: "{{ browser_id_sensor != '' }}"
@@ -696,7 +696,7 @@ actions:
                           - action: browser_mod.popup
                             continue_on_error: true
                             data:
-                              browser_id: !input popup_browser_ids
+                              browser_id: "{{ popup_browser_ids }}"
                               title: "Fenster schließen"
                               size: fullscreen
                               dismissable: true
@@ -717,7 +717,7 @@ actions:
                               - action: light.turn_on
                                 continue_on_error: true
                                 target:
-                                  entity_id: !input tablet_screen_lights
+                                  entity_id: "{{ tablet_screen_lights }}"
                           - action: "{{ tablet_open_action }}"
                             continue_on_error: true
                             data:
@@ -747,7 +747,7 @@ actions:
                   - action: browser_mod.close_popup
                     continue_on_error: true
                     data:
-                      browser_id: !input popup_browser_ids
+                      browser_id: "{{ popup_browser_ids }}"
               - alias: Kiosk-Tablet zurücksetzen
                 if:
                   - condition: template
@@ -813,7 +813,7 @@ actions:
                 continue_on_error: true
                 data:
                   message: "Bitte jetzt {{ room_name }} lüften."
-                  target: !input alexa_speakers
+                  target: "{{ alexa_speakers }}"
                   data:
                     type: announce
           - alias: Popup über Browser Mod
@@ -828,7 +828,7 @@ actions:
                   - action: switch.turn_on
                     continue_on_error: true
                     target:
-                      entity_id: !input browser_wake_on
+                      entity_id: "{{ browser_wake_on }}"
               - if:
                   - condition: template
                     value_template: "{{ browser_wake_off | length > 0 }}"
@@ -836,7 +836,7 @@ actions:
                   - action: switch.turn_off
                     continue_on_error: true
                     target:
-                      entity_id: !input browser_wake_off
+                      entity_id: "{{ browser_wake_off }}"
               - if:
                   - condition: template
                     value_template: "{{ browser_id_sensor != '' }}"
@@ -852,7 +852,7 @@ actions:
               - action: browser_mod.popup
                 continue_on_error: true
                 data:
-                  browser_id: !input popup_browser_ids
+                  browser_id: "{{ popup_browser_ids }}"
                   title: "Bitte lüften"
                   size: fullscreen
                   dismissable: true
@@ -873,7 +873,7 @@ actions:
                   - action: light.turn_on
                     continue_on_error: true
                     target:
-                      entity_id: !input tablet_screen_lights
+                      entity_id: "{{ tablet_screen_lights }}"
               - action: "{{ tablet_open_action }}"
                 continue_on_error: true
                 data:
@@ -897,7 +897,7 @@ actions:
               - action: browser_mod.close_popup
                 continue_on_error: true
                 data:
-                  browser_id: !input popup_browser_ids
+                  browser_id: "{{ popup_browser_ids }}"
           - alias: Kiosk-Tablet zurücksetzen
             if:
               - condition: template
