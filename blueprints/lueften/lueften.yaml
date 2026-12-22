@@ -159,12 +159,15 @@ blueprint:
         alexa_speakers:
           name: Alexa-Lautsprecher
           description: >
-            Auf diesen Echo-Geräten wird die Erinnerung angesagt (notify.alexa_media).
+            Auf diesen Echo-Geräten wird die Erinnerung angesagt. Bitte die
+            Durchsagen-Entitäten (notify) der Integration Alexa Devices wählen.
             Leer lassen für keine Ansage.
           default: []
           selector:
             entity:
-              domain: media_player
+              filter:
+                - integration: alexa_devices
+                  domain: notify
               multiple: true
         push_actions:
           name: Weitere Benachrichtigung (Aktionen)
@@ -537,15 +540,14 @@ actions:
                   - condition: template
                     value_template: "{{ notifications_enabled and alexa_speakers | length > 0 }}"
                 then:
-                  - action: notify.alexa_media
+                  - action: notify.send_message
+                    target:
+                      entity_id: "{{ alexa_speakers }}"
                     continue_on_error: true
                     data:
                       message: >-
                         {{ room_name }}: Danke, dass du das Fenster geöffnet hast.
                         Bitte schließe es in {{ minutes | int }} {{ minutes_word }} wieder.
-                      target: "{{ alexa_speakers }}"
-                      data:
-                        type: announce
               - sequence:
                   - alias: Popup über Browser Mod
                     if:
@@ -652,15 +654,14 @@ actions:
                       - condition: template
                         value_template: "{{ notifications_enabled and alexa_speakers | length > 0 }}"
                     then:
-                      - action: notify.alexa_media
+                      - action: notify.send_message
+                        target:
+                          entity_id: "{{ alexa_speakers }}"
                         continue_on_error: true
                         data:
                           message: >-
                             {{ room_name }}: Die {{ minutes | int }} {{ minutes_word }} sind um.
                             Bitte schließe jetzt das Fenster.
-                          target: "{{ alexa_speakers }}"
-                          data:
-                            type: announce
                   - sequence:
                       - alias: Popup über Browser Mod
                         if:
@@ -811,13 +812,12 @@ actions:
               - condition: template
                 value_template: "{{ notifications_enabled and alexa_speakers | length > 0 }}"
             then:
-              - action: notify.alexa_media
+              - action: notify.send_message
+                target:
+                  entity_id: "{{ alexa_speakers }}"
                 continue_on_error: true
                 data:
                   message: "Bitte jetzt {{ room_name }} lüften."
-                  target: "{{ alexa_speakers }}"
-                  data:
-                    type: announce
           - alias: Popup über Browser Mod
             if:
               - condition: template
