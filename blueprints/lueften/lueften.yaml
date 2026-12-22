@@ -1,6 +1,8 @@
 blueprint:
-  name: "Lüften: Erinnerung, Danke und Schließ-Erinnerung (pro Raum)"
+  name: "Lüften: Raum"
   description: >
+    Tipp: Home Assistant übernimmt den Blueprint-Namen als Namen der
+    Automation. Bitte beim Anlegen den Raum ergänzen, z. B. "Lüften: Küche".
     Alles rund ums Lüften eines Raums in einem Blueprint.
     1) Erinnerung: Ist die Luftfeuchtigkeit im Raum zu hoch, das Fenster zu
     und die Luft draußen (absolute Luftfeuchtigkeit, aus Temperatur und

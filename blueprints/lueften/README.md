@@ -1,6 +1,6 @@
-# Lüften: Erinnerung, Danke und Schließ-Erinnerung (pro Raum)
+# Lüften: Raum (Erinnerung, Danke und Schließ-Erinnerung)
 
-Alles rund ums Lüften eines Raums in einem Blueprint (ersetzt die früheren Blueprints `lueften-raum` und `lueften-fenster`). Für jeden Raum eine eigene Automation anlegen.
+Alles rund ums Lüften eines Raums in einem Blueprint (ersetzt die früheren Blueprints `lueften-raum` und `lueften-fenster`). Für jeden Raum eine eigene Automation anlegen. Home Assistant nennt die Automation zunächst wie den Blueprint ("Lüften: Raum"); beim Anlegen bitte den Raum im Namen ergänzen, z. B. "Lüften: Küche".
 
 [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FCooky1985%2FHA-Bluprints%2Fmain%2Fblueprints%2Flueften%2Flueften.yaml)
 
