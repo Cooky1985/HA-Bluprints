@@ -299,6 +299,18 @@ blueprint:
           selector:
             entity:
               domain: button
+        all_window_sensors:
+          name: Alle Fensterkontakte im Haus (optional)
+          description: >
+            Das Popup wird beim Schließen erst abgebaut, wenn alle hier
+            gewählten Fenster zu sind. Sinnvoll, wenn mehrere Räume mit
+            diesem Blueprint gleichzeitig lüften. Leer lassen: nur die
+            Fenster dieses Raums zählen.
+          default: []
+          selector:
+            entity:
+              domain: binary_sensor
+              multiple: true
         popup_timer_helper:
           name: Timer für den Countdown im Popup (optional)
           description: >
@@ -383,6 +395,7 @@ variables:
   popup_active_helper: !input popup_active_helper
   tablet_home_button: !input tablet_home_button
   popup_timer_helper: !input popup_timer_helper
+  all_window_sensors: !input all_window_sensors
   tablet_url: !input tablet_url
   tablet_open_action: !input tablet_open_action
   tablet_screen_lights: !input tablet_screen_lights
@@ -742,39 +755,44 @@ actions:
                     continue_on_error: true
                     target:
                       entity_id: "{{ popup_timer_helper }}"
-              - alias: Popup auf Browser-Mod-Tablets schließen
+              - alias: Nur abbauen, wenn kein anderes Fenster mehr offen ist
                 if:
                   - condition: template
-                    value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
+                    value_template: "{{ expand(all_window_sensors + window_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
                 then:
-                  - action: browser_mod.close_popup
-                    continue_on_error: true
-                    data:
-                      browser_id: "{{ popup_browser_ids }}"
-              - alias: Kiosk-Tablet zurücksetzen
-                if:
-                  - condition: template
-                    value_template: "{{ popup_enabled and tablet_close_action != '' }}"
-                then:
-                  - action: "{{ tablet_close_action }}"
-                    continue_on_error: true
-                  - if:
+                  - alias: Popup auf Browser-Mod-Tablets schließen
+                    if:
                       - condition: template
-                        value_template: "{{ tablet_home_button != '' }}"
+                        value_template: "{{ popup_enabled and popup_browser_ids | length > 0 }}"
                     then:
-                      - action: button.press
+                      - action: browser_mod.close_popup
+                        continue_on_error: true
+                        data:
+                          browser_id: "{{ popup_browser_ids }}"
+                  - alias: Kiosk-Tablet zurücksetzen
+                    if:
+                      - condition: template
+                        value_template: "{{ popup_enabled and tablet_close_action != '' }}"
+                    then:
+                      - action: "{{ tablet_close_action }}"
+                        continue_on_error: true
+                      - if:
+                          - condition: template
+                            value_template: "{{ tablet_home_button != '' }}"
+                        then:
+                          - action: button.press
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ tablet_home_button }}"
+                  - alias: Tablets wieder freigeben
+                    if:
+                      - condition: template
+                        value_template: "{{ popup_active_helper != '' }}"
+                    then:
+                      - action: input_boolean.turn_off
                         continue_on_error: true
                         target:
-                          entity_id: "{{ tablet_home_button }}"
-              - alias: Tablets wieder freigeben
-                if:
-                  - condition: template
-                    value_template: "{{ popup_active_helper != '' }}"
-                then:
-                  - action: input_boolean.turn_off
-                    continue_on_error: true
-                    target:
-                      entity_id: "{{ popup_active_helper }}"
+                          entity_id: "{{ popup_active_helper }}"
     default:
       - alias: Popup-Texte setzen
         if:
