@@ -1,6 +1,6 @@
 blueprint:
   name: Badezimmer-Lampe (Präsenz + Helligkeit)
-  description: Schaltet das Licht bei Anwesenheit ein, wenn die Sonne untergegangen ist oder der Raum zu dunkel ist, und schaltet es ohne Anwesenheit wieder aus.
+  description: Schaltet das Licht bei Anwesenheit ein, wenn die Sonne untergegangen ist oder der Raum zu dunkel ist, und schaltet es ohne Anwesenheit wieder aus. Optional bleibt von Hand eingeschaltetes Licht (Dashboard, App oder Taster) an, bis es wieder ausgeschaltet wird.
   domain: automation
   author: Cooky
   source_url: https://raw.githubusercontent.com/Cooky1985/HA-Bluprints/main/blueprints/badezimmer-lampe/badezimmer_lampe.yaml
@@ -73,7 +73,31 @@ blueprint:
         minutes: 2
       selector:
         duration:
-mode: restart
+    manual_helper:
+      name: Merker für manuelles Licht (optional)
+      description: >
+        Ein "Schalter"-Helfer (input_boolean). Ist er gewählt, bleibt von Hand
+        eingeschaltetes Licht an, bis es wieder ausgeschaltet wird. Danach
+        übernimmt die Automatik. Für jede Lampe einen eigenen Helfer anlegen.
+        Ohne Helfer schaltet die Automatik immer.
+      default: []
+      selector:
+        entity:
+          domain: input_boolean
+    switch_triggers:
+      name: Taster "Ein" (optional)
+      description: >
+        Auslöser für die Ein-Taste eines Tasters. Nötig bei Tastern, die über
+        eine Automation oder den Switch Manager schalten. Nur die Ein-Taste
+        angeben, das Ausschalten wird an der Lampe erkannt. Wirkt nur mit Merker.
+      default: []
+      selector:
+        trigger:
+mode: queued
+max: 10
+variables:
+  licht: !input light
+  merker: !input manual_helper
 triggers:
   - trigger: state
     entity_id: !input presence_sensor
@@ -91,6 +115,15 @@ triggers:
     to: "on"
     for: !input backup_delay
     id: absicherung
+  - trigger: state
+    entity_id: !input light
+    to: "on"
+    id: licht_an
+  - trigger: state
+    entity_id: !input light
+    to: "off"
+    id: licht_aus
+  - triggers: !input switch_triggers
 actions:
   - choose:
       - conditions:
@@ -104,6 +137,8 @@ actions:
               - condition: numeric_state
                 entity_id: !input illuminance_sensor
                 below: !input lux_below
+          - condition: template
+            value_template: "{{ not merker or not is_state(merker, 'on') }}"
         sequence:
           - action: light.turn_on
             target:
@@ -115,6 +150,8 @@ actions:
       - conditions:
           - condition: trigger
             id: leer
+          - condition: template
+            value_template: "{{ not merker or not is_state(merker, 'on') }}"
         sequence:
           - action: light.turn_off
             target:
@@ -125,7 +162,45 @@ actions:
           - condition: state
             entity_id: !input presence_sensor
             state: "off"
+          - condition: template
+            value_template: "{{ not merker or not is_state(merker, 'on') }}"
         sequence:
           - action: light.turn_off
             target:
               entity_id: !input light
+      # Von einem Benutzer (Dashboard, App) eingeschaltet, nicht von einer Automation
+      - conditions:
+          - condition: trigger
+            id: licht_an
+          - condition: template
+            value_template: "{{ merker | length > 0 and trigger.to_state.context.user_id is not none }}"
+          - condition: state
+            entity_id: !input light
+            state: "on"
+        sequence:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: !input manual_helper
+      - conditions:
+          - condition: trigger
+            id: licht_aus
+          - condition: template
+            value_template: "{{ merker | length > 0 }}"
+        sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input manual_helper
+      # Alle übrigen Auslöser stammen aus der Eingabe switch_triggers
+      - conditions:
+          - condition: template
+            value_template: >
+              {{ merker | length > 0 and trigger.id is defined and trigger.id not in
+                 ['anwesend', 'leer', 'absicherung', 'licht_an', 'licht_aus'] }}
+        sequence:
+          - wait_template: "{{ is_state(licht, 'on') }}"
+            timeout:
+              seconds: 5
+            continue_on_timeout: false
+          - action: input_boolean.turn_on
+            target:
+              entity_id: !input manual_helper
