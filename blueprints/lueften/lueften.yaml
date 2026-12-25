@@ -352,6 +352,20 @@ blueprint:
             minutes: 5
           selector:
             duration:
+        reminder_cooldown:
+          name: Mindestabstand zwischen Erinnerungen
+          description: >
+            So lange wird nach einer Erinnerung (oder einem geöffneten
+            Fenster) nicht erneut erinnert, auch wenn die Luftfeuchtigkeit
+            oder die Außenluft um die Schwelle schwankt.
+          default: 90
+          selector:
+            number:
+              min: 10
+              max: 480
+              step: 10
+              unit_of_measurement: min
+              mode: slider
         repeat_hours:
           name: Wiederholung
           description: Wie oft erneut erinnert wird, solange es feucht bleibt.
@@ -400,6 +414,7 @@ variables:
   tablet_open_action: !input tablet_open_action
   tablet_screen_lights: !input tablet_screen_lights
   minutes: !input ventilation_minutes
+  cooldown_min: !input reminder_cooldown
   only_when_humid: !input only_when_humid
   minutes_word: "{{ 'Minute' if (minutes | int) == 1 else 'Minuten' }}"
   popup_enabled_switch: !input popup_enabled_switch
@@ -493,6 +508,11 @@ conditions:
           - alias: Es läuft gerade keine Erinnerung oder Fensterabfolge
             condition: template
             value_template: "{{ this.attributes.current | int(0) == 0 }}"
+          - alias: Mindestabstand seit dem letzten Lauf eingehalten
+            condition: template
+            value_template: >-
+              {{ this.attributes.last_triggered is none or
+                 (now() - this.attributes.last_triggered).total_seconds() > (cooldown_min | int(90)) * 60 }}
           - condition: numeric_state
             entity_id: !input humidity_sensor
             above: !input humidity_threshold
