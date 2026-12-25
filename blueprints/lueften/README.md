@@ -20,7 +20,7 @@ Alles nur im eingestellten Zeitfenster (Standard 9–20 Uhr) und nur, wenn minde
 - **Anwesenheit und Außenluft**: Personen, Außentemperatur, Außenluftfeuchtigkeit, Mindestunterschied, Wartezeit
 - **Benachrichtigung (Hauptschalter, Standard an)**: Alexa-Lautsprecher, weitere Aktionen (z. B. Push)
 - **Tablet-Popup (optional, Hauptschalter "Tablet-Popup verwenden")**: Textfelder (`input_text`), Dashboard-Seite, Browser-Mod-Tablets, Kiosk-Tablets (ESPHome-Aktionen), Display-Schalter, Taste "Zurück zum Dashboard", ein Timer-Helfer pro Raum für den Countdown, optional die Liste aller Fensterkontakte
-- **Einstellungen**: Schwelle, Wartezeit, Wiederholung
+- **Einstellungen**: Schwelle, Wartezeit, Mindestabstand zwischen Erinnerungen (Standard 90 Minuten), Wiederholung
 
 ## Hinweise
 
